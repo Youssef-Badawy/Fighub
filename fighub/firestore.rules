@@ -173,7 +173,7 @@ service cloud.firestore {
         }
         function orderAfter() {
           return getAfter(
-            /databases/$(database)/documents/chats/$(request.resource.data.chatId)/orders/product_$(productId)
+            /databases/$(database)/documents/chats/$(request.resource.data.chatId)/orders/$( 'product_' + productId )
           ).data;
         }
         function validReservationTransition() {
