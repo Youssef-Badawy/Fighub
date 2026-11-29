@@ -1616,7 +1616,7 @@ class ChatService {
           offerRefs.add(offerRef);
           sourceRefs.add(offerItemRef);
           reservationRefs.add(offerItemRef.collection('reservations').doc(buyerId));
-          orderRefs.add(null);
+          orderRefs.add(chatRef.collection('orders').doc('offer_${offerId}_${itemId}'));
           eventRefs.add(null);
           saleRefs.add(chatRef.collection('sales').doc('offer_${offerId}_${itemId}'));
         } else {
@@ -1695,6 +1695,19 @@ class ChatService {
           if (saleSnapshots[i]?.exists == true) {
             throw StateError('A sale record already exists for an offer reservation.');
           }
+          final orderSnapshot = orderSnapshots[i];
+          if (orderSnapshot?.exists == true) {
+            final order = orderSnapshot!.data() ?? {};
+            if (order['source'] != 'offer' ||
+                order['offerId'] != activeItems[i]['offerId'] ||
+                order['itemId'] != activeItems[i]['itemId'] ||
+                order['buyerId'] != buyerId ||
+                order['sellerId'] != sellerId ||
+                order['chatId'] != chatId ||
+                order['status'] != 'Reserved') {
+              throw StateError('A normalized offer order is no longer active.');
+            }
+          }
         } else {
           final orderSnapshot = orderSnapshots[i];
           final ledgerExists = reservationSnapshot?.exists == true;
@@ -1752,6 +1765,31 @@ class ChatService {
           final item = activeItems[i];
           final offerId = item['offerId'] as String;
           final itemId = item['itemId'] as String;
+          final offerOrderRef = orderRefs[i]!;
+          final offerOrderSnapshot = orderSnapshots[i];
+          final sourceData = sourceSnapshots[i].data()!;
+          if (offerOrderSnapshot?.exists == true) {
+            transaction.update(offerOrderRef, {
+              'status': 'Settled',
+              'updatedAt': now,
+            });
+          } else {
+            transaction.set(offerOrderRef, {
+              'orderId': 'offer_${offerId}_${itemId}',
+              'source': 'offer',
+              'offerId': offerId,
+              'itemId': itemId,
+              'buyerId': buyerId,
+              'sellerId': sellerId,
+              'chatId': chatId,
+              'itemName': sourceData['name'],
+              'price': sourceData['price'],
+              'imagePaths': sourceData['imagePaths'] ?? <String>[],
+              'status': 'Settled',
+              'createdAt': now,
+              'updatedAt': now,
+            });
+          }
           transaction.set(saleRefs[i]!, {
             'saleId': 'offer_${offerId}_${itemId}',
             'source': 'offer',
