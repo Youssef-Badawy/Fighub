@@ -1901,7 +1901,7 @@ class ChatService {
         final productReservationSnapshots =
             <String, DocumentSnapshot<Map<String, dynamic>>>{};
         final productOrderSnapshots =
-            <String, DocumentSnapshot<Map<String, dynamic>>{};
+            <String, DocumentSnapshot<Map<String, dynamic>>>{};
 
         for (final entry in offerRefs.entries) {
           offerSnapshots[entry.key] = await transaction.get(entry.value);
