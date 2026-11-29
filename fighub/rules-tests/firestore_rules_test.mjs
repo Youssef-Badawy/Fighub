@@ -146,13 +146,6 @@ try {
       officialCatalog: true,
     }),
   );
-  await assertFails(
-    updateDoc(doc(registeredCustomer, 'print_businesses/customer-1'), {
-      officialCatalog: true,
-      updatedAt: serverTimestamp(),
-    }),
-  );
-
   const adminDb = env.authenticatedContext('admin-1', {
     firebase: { sign_in_provider: 'password' },
   }).firestore();
@@ -183,6 +176,13 @@ try {
       description: 'Registered print business',
       active: true,
       createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }),
+  );
+
+  await assertFails(
+    updateDoc(doc(registeredCustomer, 'print_businesses/customer-1'), {
+      officialCatalog: true,
       updatedAt: serverTimestamp(),
     }),
   );
