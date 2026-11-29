@@ -678,10 +678,14 @@ class OfferService {
           : <String>[];
 
       if (reservationData['status'] == 'Waiting') {
-        if (itemData['status'] != 'Reserved' ||
-            itemData['reservedBy'] == null ||
-            itemData['reservedBy'] == uid ||
-            !waitingUsers.contains(uid)) {
+        final itemStatus = itemData['status'];
+        final reservedBy = itemData['reservedBy'] as String?;
+        final validWaitingItem =
+            (itemStatus == 'Reserved' &&
+                reservedBy != null &&
+                reservedBy != uid) ||
+            (itemStatus == 'Available' && reservedBy == null);
+        if (!validWaitingItem || !waitingUsers.contains(uid)) {
           throw StateError('Waiting-list entry is no longer active.');
         }
 
