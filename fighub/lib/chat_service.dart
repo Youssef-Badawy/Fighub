@@ -1301,6 +1301,8 @@ class ChatService {
       late DocumentSnapshot<Map<String, dynamic>> offerReservationSnapshot;
       late DocumentSnapshot<Map<String, dynamic>> offerSaleSnapshot;
       late DocumentReference<Map<String, dynamic>> offerSaleRef;
+      late DocumentSnapshot<Map<String, dynamic>> offerOrderSnapshot;
+      late DocumentReference<Map<String, dynamic>> offerOrderRef;
       late DocumentSnapshot<Map<String, dynamic>> sourceSnapshot;
       late DocumentSnapshot<Map<String, dynamic>> ordinaryReservationSnapshot;
       late DocumentSnapshot<Map<String, dynamic>> ordinaryOrderSnapshot;
@@ -1320,11 +1322,14 @@ class ChatService {
         offerItemRef = offerDocumentRef.collection('items').doc(itemId);
         offerReservationRef =
             offerItemRef.collection('reservations').doc(buyerId);
-        offerSaleRef = chatRef.collection('sales').doc('offer_${offerId}_${itemId}');
+        final offerOrderId = 'offer_${offerId}_${itemId}';
+        offerOrderRef = chatRef.collection('orders').doc(offerOrderId);
+        offerSaleRef = chatRef.collection('sales').doc(offerOrderId);
         offerSnapshot = await transaction.get(offerDocumentRef);
         sourceSnapshot = await transaction.get(offerItemRef);
         offerReservationSnapshot = await transaction.get(offerReservationRef);
         offerSaleSnapshot = await transaction.get(offerSaleRef);
+        offerOrderSnapshot = await transaction.get(offerOrderRef);
       } else if (itemSource == 'product') {
         final productId = selected['productId'] as String? ?? itemId;
         if (productId.isEmpty) {
@@ -1378,6 +1383,18 @@ class ChatService {
         if (offerSaleSnapshot.exists) {
           throw StateError('A sale record already exists for this offer item.');
         }
+        if (offerOrderSnapshot.exists) {
+          final order = offerOrderSnapshot.data() ?? {};
+          if (order['source'] != 'offer' ||
+              order['offerId'] != selected['offerId'] ||
+              order['itemId'] != itemId ||
+              order['buyerId'] != buyerId ||
+              order['sellerId'] != sellerId ||
+              order['chatId'] != chatId ||
+              order['status'] != 'Reserved') {
+            throw StateError('The normalized offer order is no longer active.');
+          }
+        }
       } else {
         if (sourceData['sellerId'] != sellerId) {
           throw StateError('This product does not belong to the chat seller.');
@@ -1430,6 +1447,29 @@ class ChatService {
           'status': 'Settled',
           'settledAt': now,
         });
+        final offerOrderData = <String, dynamic>{
+          'orderId': 'offer_${selected['offerId']}_${selected['itemId']}',
+          'source': 'offer',
+          'offerId': selected['offerId'],
+          'itemId': selected['itemId'],
+          'buyerId': buyerId,
+          'sellerId': sellerId,
+          'chatId': chatId,
+          'itemName': sourceData['name'],
+          'price': sourceData['price'],
+          'imagePaths': sourceData['imagePaths'] ?? <String>[],
+          'status': 'Settled',
+          'updatedAt': now,
+          if (!offerOrderSnapshot.exists) 'createdAt': now,
+        };
+        if (offerOrderSnapshot.exists) {
+          transaction.update(offerOrderRef, {
+            'status': 'Settled',
+            'updatedAt': now,
+          });
+        } else {
+          transaction.set(offerOrderRef, offerOrderData);
+        }
         transaction.set(offerSaleRef, {
           'saleId': 'offer_${selected['offerId']}_${selected['itemId']}',
           'source': 'offer',
