@@ -1344,18 +1344,18 @@ class ChatService {
         if (sourceData['sellerId'] != sellerId) {
           throw StateError('This product does not belong to the chat seller.');
         }
-        final ledgerExists = reservationSnapshot!.exists;
-        final orderExists = orderSnapshot!.exists;
+        final ledgerExists = reservationSnapshot.exists;
+        final orderExists = orderSnapshot.exists;
         if (ledgerExists != orderExists) {
           throw StateError('The reservation ledger and normalized order are inconsistent.');
         }
         if (ledgerExists &&
-            (reservationSnapshot!.data()?['status'] != 'Active' ||
+            (reservationSnapshot.data()?['status'] != 'Active' ||
                 reservationSnapshot.data()?['buyerId'] != buyerId ||
                 reservationSnapshot.data()?['sellerId'] != sellerId ||
                 reservationSnapshot.data()?['productId'] !=
                     (selected['productId'] as String? ?? itemId) ||
-                orderSnapshot!.data()?['status'] != 'Reserved')) {
+                orderSnapshot.data()?['status'] != 'Reserved')) {
           throw StateError('The ordinary reservation is no longer active.');
         }
       }
@@ -1382,25 +1382,25 @@ class ChatService {
       });
 
       if (itemSource == 'offer') {
-        transaction.update(offerItemRef, {
+        transaction.update(offerItemRef!, {
           'status': 'Sold',
           'soldTo': buyerId,
           'soldAt': FieldValue.serverTimestamp(),
         });
-        transaction.update(reservationRef, {
+        transaction.update(reservationRef!, {
           'status': 'Settled',
           'settledAt': FieldValue.serverTimestamp(),
         });
       } else {
         final now = FieldValue.serverTimestamp();
-        transaction.update(productRef, {
+        transaction.update(productRef!, {
           'status': 'Sold',
           'soldTo': buyerId,
           'soldAt': now,
         });
         final ledgerExists = reservationSnapshot.exists == true;
         final productId = selected['productId'] as String? ?? itemId;
-        transaction.set(reservationRef!, {
+        transaction.set(reservationRef, {
           'productId': productId,
           'buyerId': buyerId,
           'sellerId': sellerId,
@@ -1409,7 +1409,7 @@ class ChatService {
           if (!ledgerExists) 'createdAt': now,
           'updatedAt': now,
         }, SetOptions(merge: true));
-        transaction.set(eventRef, {
+        transaction.set(eventRef!, {
           'type': ledgerExists ? 'settled' : 'legacy_settled',
           'status': 'Settled',
           'productId': productId,
@@ -1419,7 +1419,7 @@ class ChatService {
           'actorRole': 'seller',
           'occurredAt': now,
         });
-        transaction.set(orderRef, {
+        transaction.set(orderRef!, {
           'orderId': 'product_$productId',
           'source': 'product',
           'productId': productId,
@@ -1430,7 +1430,7 @@ class ChatService {
           'price': selected['price'],
           'imagePaths': selected['imagePaths'] ?? <String>[],
           'status': 'Settled',
-          if (orderSnapshot!.exists != true) 'createdAt': now,
+          if (orderSnapshot.exists != true) 'createdAt': now,
           'updatedAt': now,
         }, SetOptions(merge: true));
       }
