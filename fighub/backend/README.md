@@ -28,6 +28,28 @@ are supported; Cloudinary audio uploads use the `video` resource type.
 The Worker requires both `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`
 to be configured as Worker secrets before signed uploads can succeed.
 
+## Ordered production deployment and APK build
+
+The manual GitHub Actions workflow
+`.github/workflows/fighub-deploy-build.yml` deploys Firestore rules first,
+then the tracked Worker, verifies `/health`, and only then builds the Android
+debug APK. It does not run automatically on pushes or pull requests.
+
+Configure these repository Actions secrets before running it:
+
+- `FIREBASE_TOKEN`: Firebase CLI token authorized to deploy Firestore rules
+  for `fighub-egypt-2026`.
+- `CLOUDFLARE_API_TOKEN`: Cloudflare API token with permission to deploy
+  Workers scripts for the FigHub account.
+- `CLOUDFLARE_ACCOUNT_ID`: Cloudflare account ID that owns the `fighub` Worker.
+
+The Worker must already have its runtime secrets configured separately:
+`ONESIGNAL_REST_API_KEY`, `CLOUDINARY_API_KEY`, and
+`CLOUDINARY_API_SECRET`. The workflow stops before building if deployment
+credentials are missing or if the health response does not confirm Cloudinary
+signing and push configuration. The APK is uploaded as a seven-day workflow
+artifact; no production app-store release is performed.
+
 After deployment, open `https://fighub.youssef-khaled-badawy.workers.dev/health`.
 The read-only response reports whether the Cloudinary signing secrets are present;
 it never returns the API key or API secret. `cloudinarySigningConfigured` must
