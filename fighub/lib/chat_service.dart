@@ -1861,6 +1861,10 @@ class ChatService {
         final offerItemRefs = <String, DocumentReference<Map<String, dynamic>>>{};
         final reservationRefs = <String, DocumentReference<Map<String, dynamic>>>{};
         final productRefs = <String, DocumentReference<Map<String, dynamic>>>{};
+        final productReservationRefs =
+            <String, DocumentReference<Map<String, dynamic>>>{};
+        final productOrderRefs =
+            <String, DocumentReference<Map<String, dynamic>>>{};
 
         for (final item in items.where((item) => item['status'] == 'Reserved')) {
           final source = item['source'] as String? ??
@@ -1879,8 +1883,13 @@ class ChatService {
           } else if (source == 'product') {
             final productId = item['productId'] as String? ?? itemId;
             if (productId.isNotEmpty) {
-              productRefs[productId] =
+              final productRef =
                   _firestore.collection('products').doc(productId);
+              productRefs[productId] = productRef;
+              productReservationRefs[productId] =
+                  productRef.collection('reservations').doc(currentBuyerId);
+              productOrderRefs[productId] =
+                  chatRef.collection('orders').doc('product_$productId');
             }
           }
         }
@@ -1889,6 +1898,10 @@ class ChatService {
         final itemSnapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
         final reservationSnapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
         final productSnapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
+        final productReservationSnapshots =
+            <String, DocumentSnapshot<Map<String, dynamic>>>{};
+        final productOrderSnapshots =
+            <String, DocumentSnapshot<Map<String, dynamic>>{};
 
         for (final entry in offerRefs.entries) {
           offerSnapshots[entry.key] = await transaction.get(entry.value);
@@ -1901,6 +1914,13 @@ class ChatService {
         }
         for (final entry in productRefs.entries) {
           productSnapshots[entry.key] = await transaction.get(entry.value);
+        }
+        for (final entry in productReservationRefs.entries) {
+          productReservationSnapshots[entry.key] =
+              await transaction.get(entry.value);
+        }
+        for (final entry in productOrderRefs.entries) {
+          productOrderSnapshots[entry.key] = await transaction.get(entry.value);
         }
 
         var changed = false;
@@ -1950,11 +1970,48 @@ class ChatService {
               preserveSoldItem(item);
               continue;
             }
+            final reservationSnapshot =
+                productReservationSnapshots[productId];
+            final orderSnapshot = productOrderSnapshots[productId];
+            final reservationData = reservationSnapshot?.data();
+            final orderData = orderSnapshot?.data();
+            final sellerId = sourceData?['sellerId'];
+            final hasConsistentLedgerAndOrder =
+                reservationSnapshot?.exists == true &&
+                orderSnapshot?.exists == true &&
+                reservationData?['productId'] == productId &&
+                reservationData?['buyerId'] == currentBuyerId &&
+                reservationData?['sellerId'] == sellerId &&
+                reservationData?['chatId'] == chatId &&
+                orderData?['productId'] == productId &&
+                orderData?['buyerId'] == currentBuyerId &&
+                orderData?['sellerId'] == sellerId &&
+                orderData?['status'] == 'Reserved';
+            final isSettledForBuyer = sourceData?['status'] == 'Sold' &&
+                sourceData?['soldTo'] == currentBuyerId &&
+                reservationData?['status'] == 'Settled' &&
+                reservationData?['buyerId'] == currentBuyerId &&
+                orderData?['status'] == 'Settled';
+            if (isSettledForBuyer) {
+              preserveSoldItem(item);
+              continue;
+            }
             final isActive = sourceData != null &&
                 sourceData['status'] == 'Reserved' &&
-                sourceData['reservedBy'] == currentBuyerId;
+                sourceData['reservedBy'] == currentBuyerId &&
+                hasConsistentLedgerAndOrder &&
+                reservationData?['status'] == 'Active';
             if (!isActive) {
-              item['status'] = 'Cancelled';
+              final isConfirmedCancellation =
+                  sourceData?['status'] == 'Available' &&
+                  (sourceData?['reservedBy'] == null ||
+                      sourceData?['reservedBy'] == '') &&
+                  reservationData?['status'] == 'Cancelled' &&
+                  orderData?['status'] == 'Cancelled';
+              // Legacy or contradictory records are quarantined, never
+              // silently converted into a valid active/cancelled reservation.
+              item['status'] =
+                  isConfirmedCancellation ? 'Cancelled' : 'NeedsReview';
               changed = true;
             }
           }
