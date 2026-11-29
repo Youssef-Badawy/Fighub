@@ -23,6 +23,19 @@ function readStringArray(fields, name) {
       .filter(Boolean) ?? [];
 }
 
+function isCallerOwnedCloudinaryAsset(assetUrl, userId) {
+  try {
+    const { resourceType, publicId } = cloudinaryPublicId(assetUrl);
+    if (!['image', 'video'].includes(resourceType)) return false;
+    return [
+      `fighub/${userId}/`,
+      `fighub/catalog/${userId}/`,
+    ].some((prefix) => publicId.startsWith(prefix));
+  } catch (_) {
+    return false;
+  }
+}
+
 function cloudinaryPublicId(assetUrl) {
   let url;
   try {
@@ -238,7 +251,8 @@ async function handleCloudinaryDeletion(body, payload, idToken, env) {
     ].filter(Boolean));
     const urls = Array.isArray(body.assetUrls) ? body.assetUrls : [];
     for (const url of urls) {
-      if (typeof url !== 'string' || !allowed.has(url)) {
+      if (typeof url !== 'string' || !allowed.has(url) ||
+          !isCallerOwnedCloudinaryAsset(url, payload.sub)) {
         return new Response(JSON.stringify({ error: 'Asset ownership mismatch' }), {
           status: 403,
           headers: { 'Content-Type': 'application/json' },
@@ -287,7 +301,8 @@ async function handleCloudinaryDeletion(body, payload, idToken, env) {
         readStringField(source.fields, 'imagePath'),
       ].filter(Boolean));
       for (const url of item.assetUrls) {
-        if (typeof url !== 'string' || !allowed.has(url)) {
+        if (typeof url !== 'string' || !allowed.has(url) ||
+          !isCallerOwnedCloudinaryAsset(url, payload.sub)) {
           return new Response(JSON.stringify({ error: 'Asset ownership mismatch' }), {
             status: 403,
             headers: { 'Content-Type': 'application/json' },
