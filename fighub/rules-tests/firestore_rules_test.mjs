@@ -157,14 +157,8 @@ try {
     firebase: { sign_in_provider: 'password' },
   }).firestore();
   await assertSucceeds(
-    setDoc(doc(adminDb, 'print_businesses/admin-1'), {
-      ownerId: 'admin-1',
-      name: 'FigHub official catalog',
-      phone: '',
-      description: 'Official catalog',
-      active: true,
+    updateDoc(doc(adminDb, 'print_businesses/admin-1'), {
       officialCatalog: true,
-      createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     }),
   );
