@@ -46,3 +46,18 @@ hard-deleted after remote cleanup succeeds. If Cloudinary cleanup fails, the
 listing stays hidden and the document is retained for a retry on a later app
 launch or authentication transition. A hidden listing is not proof that its
 remote media has already been deleted.
+
+## Unattached-upload rollback safety
+
+The `cleanupUnattachedCloudinaryAssets` action is intentionally disabled for
+now. Verifying only that a Cloudinary public ID belongs to the caller's folder
+does not prove that the URL is absent from a product, offer, profile, or chat
+message. The Worker now rejects this action with HTTP 409
+(`UNATTACHED_CLEANUP_DISABLED`) and does not call Cloudinary destroy.
+
+This is a temporary fail-safe: an upload that succeeds remotely but fails
+before its Firestore reference is committed may remain as an orphaned asset.
+Do not re-enable this action until a server-authoritative media registry or
+complete reference-validation mechanism can prove that each requested asset
+is unattached. Product/offer deletion continues through the separate
+source-document ownership and soft-delete checks above.
