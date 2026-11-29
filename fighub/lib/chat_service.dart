@@ -665,13 +665,32 @@ class ChatService {
       chatType: 'ordinary',
     );
     final chatRef = _firestore.collection('chats').doc(chatId);
+    final reservationRef = productRef.collection('reservations').doc(buyerId);
+    final orderRef = chatRef.collection('orders').doc('product_$productId');
+    final eventRef = reservationRef.collection('events').doc();
 
     await _firestore.runTransaction((transaction) async {
       final productSnapshot = await transaction.get(productRef);
       final chatSnapshot = await transaction.get(chatRef);
+      final reservationSnapshot = await transaction.get(reservationRef);
+      final orderSnapshot = await transaction.get(orderRef);
       if (!productSnapshot.exists) throw StateError('Product not found.');
 
       final product = productSnapshot.data()!;
+      final reservationData = reservationSnapshot.data();
+      if (reservationSnapshot.exists &&
+          (reservationData?['status'] != 'Active' ||
+              reservationData?['buyerId'] != buyerId ||
+              reservationData?['sellerId'] != user.uid ||
+              reservationData?['productId'] != productId)) {
+        throw StateError('The reservation ledger does not match this cancellation.');
+      }
+      if (orderSnapshot.exists &&
+          (orderSnapshot.data()?['status'] != 'Reserved' ||
+              orderSnapshot.data()?['buyerId'] != buyerId ||
+              orderSnapshot.data()?['sellerId'] != user.uid)) {
+        throw StateError('The normalized order does not match this cancellation.');
+      }
       if (product['sellerId'] != user.uid ||
           product['status'] != 'Reserved' ||
           product['reservedBy'] != buyerId ||
@@ -710,12 +729,43 @@ class ChatService {
       // Validate both sides before writing either document. A stale or forged
       // product reservation must never be released without its matching chat item.
       items[activeItemIndex]['status'] = 'Cancelled';
+      final now = FieldValue.serverTimestamp();
       transaction.update(productRef, {
         'status': 'Available',
         'reservedBy': null,
         'reservedAt': null,
-        'updatedAt': FieldValue.serverTimestamp(),
+        'updatedAt': now,
       });
+      transaction.set(reservationRef, {
+        'productId': productId,
+        'buyerId': buyerId,
+        'sellerId': user.uid,
+        'chatId': chatId,
+        'status': 'Cancelled',
+        if (!reservationSnapshot.exists) 'createdAt': now,
+        'updatedAt': now,
+      }, SetOptions(merge: true));
+      transaction.set(eventRef, {
+        'type': reservationSnapshot.exists ? 'cancelled' : 'legacy_cancelled',
+        'status': 'Cancelled',
+        'productId': productId,
+        'buyerId': buyerId,
+        'sellerId': user.uid,
+        'actorId': _auth.currentUser!.uid,
+        'actorRole': 'seller',
+        'occurredAt': now,
+      });
+      transaction.set(orderRef, {
+        'orderId': 'product_$productId',
+        'source': 'product',
+        'productId': productId,
+        'buyerId': buyerId,
+        'sellerId': user.uid,
+        'chatId': chatId,
+        'status': 'Cancelled',
+        if (!orderSnapshot.exists) 'createdAt': now,
+        'updatedAt': now,
+      }, SetOptions(merge: true));
       transaction.update(chatRef, {
         'offerItems': items,
         'settlementBuyerConfirmed': false,
@@ -755,15 +805,34 @@ class ChatService {
       chatType: 'ordinary',
     );
     final chatRef = _firestore.collection('chats').doc(chatId);
+    final reservationRef = productRef.collection('reservations').doc(user.uid);
+    final orderRef = chatRef.collection('orders').doc('product_$productId');
+    final eventRef = reservationRef.collection('events').doc();
 
     await _firestore.runTransaction((transaction) async {
       final productSnapshot = await transaction.get(productRef);
       final chatSnapshot = await transaction.get(chatRef);
+      final reservationSnapshot = await transaction.get(reservationRef);
+      final orderSnapshot = await transaction.get(orderRef);
       if (!productSnapshot.exists || !chatSnapshot.exists) {
         throw StateError('The active reservation or its purchase chat is missing.');
       }
 
       final product = productSnapshot.data()!;
+      final reservationData = reservationSnapshot.data();
+      if (reservationSnapshot.exists &&
+          (reservationData?['status'] != 'Active' ||
+              reservationData?['buyerId'] != user.uid ||
+              reservationData?['sellerId'] != sellerId ||
+              reservationData?['productId'] != productId)) {
+        throw StateError('The reservation ledger does not match this cancellation.');
+      }
+      if (orderSnapshot.exists &&
+          (orderSnapshot.data()?['status'] != 'Reserved' ||
+              orderSnapshot.data()?['buyerId'] != user.uid ||
+              orderSnapshot.data()?['sellerId'] != sellerId)) {
+        throw StateError('The normalized order does not match this cancellation.');
+      }
       if (product['sellerId'] != sellerId ||
           product['status'] != 'Reserved' ||
           product['reservedBy'] != user.uid ||
@@ -794,12 +863,43 @@ class ChatService {
       }
 
       items[activeItemIndex]['status'] = 'Cancelled';
+      final now = FieldValue.serverTimestamp();
       transaction.update(productRef, {
         'status': 'Available',
         'reservedBy': null,
         'reservedAt': null,
-        'updatedAt': FieldValue.serverTimestamp(),
+        'updatedAt': now,
       });
+      transaction.set(reservationRef, {
+        'productId': productId,
+        'buyerId': user.uid,
+        'sellerId': sellerId,
+        'chatId': chatId,
+        'status': 'Cancelled',
+        if (!reservationSnapshot.exists) 'createdAt': now,
+        'updatedAt': now,
+      }, SetOptions(merge: true));
+      transaction.set(eventRef, {
+        'type': reservationSnapshot.exists ? 'cancelled' : 'legacy_cancelled',
+        'status': 'Cancelled',
+        'productId': productId,
+        'buyerId': user.uid,
+        'sellerId': sellerId,
+        'actorId': _auth.currentUser!.uid,
+        'actorRole': 'buyer',
+        'occurredAt': now,
+      });
+      transaction.set(orderRef, {
+        'orderId': 'product_$productId',
+        'source': 'product',
+        'productId': productId,
+        'buyerId': user.uid,
+        'sellerId': sellerId,
+        'chatId': chatId,
+        'status': 'Cancelled',
+        if (!orderSnapshot.exists) 'createdAt': now,
+        'updatedAt': now,
+      }, SetOptions(merge: true));
       transaction.update(chatRef, {
         'offerItems': items,
         'settlementBuyerConfirmed': false,
