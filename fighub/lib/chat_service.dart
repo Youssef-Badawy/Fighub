@@ -449,43 +449,50 @@ class ChatService {
         throw StateError('The active reservation does not match this seller and buyer.');
       }
 
+      if (!chatSnapshot.exists) {
+        throw StateError(
+          'Cannot cancel this reservation because its purchase chat is missing.',
+        );
+      }
+
+      final chat = chatSnapshot.data()!;
+      if (chat['buyerId'] != buyerId || chat['sellerId'] != user.uid) {
+        throw StateError('Chat participants do not match this reservation.');
+      }
+      final rawItems = chat['offerItems'];
+      final items = rawItems is List
+          ? rawItems.whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item)).toList()
+          : <Map<String, dynamic>>[];
+      final activeItemIndex = items.indexWhere(
+        (item) =>
+            item['source'] == 'product' &&
+            item['productId'] == productId &&
+            item['reservedBy'] == buyerId &&
+            item['status'] == 'Reserved',
+      );
+      if (activeItemIndex < 0) {
+        throw StateError(
+          'Cannot cancel this reservation because the active chat item is missing or inconsistent.',
+        );
+      }
+
+      // Validate both sides before writing either document. A stale or forged
+      // product reservation must never be released without its matching chat item.
+      items[activeItemIndex]['status'] = 'Cancelled';
       transaction.update(productRef, {
         'status': 'Available',
         'reservedBy': null,
         'reservedAt': null,
         'updatedAt': FieldValue.serverTimestamp(),
       });
-
-      if (chatSnapshot.exists) {
-        final chat = chatSnapshot.data()!;
-        if (chat['buyerId'] != buyerId || chat['sellerId'] != user.uid) {
-          throw StateError('Chat participants do not match this reservation.');
-        }
-        final rawItems = chat['offerItems'];
-        final items = rawItems is List
-            ? rawItems.whereType<Map>()
-                .map((item) => Map<String, dynamic>.from(item)).toList()
-            : <Map<String, dynamic>>[];
-        var changed = false;
-        for (final item in items) {
-          if (item['source'] == 'product' &&
-              item['productId'] == productId &&
-              item['reservedBy'] == buyerId &&
-              item['status'] == 'Reserved') {
-            item['status'] = 'Cancelled';
-            changed = true;
-          }
-        }
-        if (changed) {
-          transaction.update(chatRef, {
-            'offerItems': items,
-            'settlementBuyerConfirmed': false,
-            'settlementSellerConfirmed': false,
-            'updatedAt': FieldValue.serverTimestamp(),
-            'lastMessage': 'ألغى البائع حجز المنتج وأصبح متاحًا مرة أخرى',
-          });
-        }
-      }
+      transaction.update(chatRef, {
+        'offerItems': items,
+        'settlementBuyerConfirmed': false,
+        'settlementSellerConfirmed': false,
+        'updatedAt': FieldValue.serverTimestamp(),
+        'lastMessage': 'ألغى البائع حجز المنتج وأصبح متاحًا مرة أخرى',
+      });
     });
 
     await _notifySafely(
