@@ -104,11 +104,12 @@ The following parts are implemented on the `fix/prebuild-stability-audit` branch
 - Ordinary-product reconciliation checks the source product, reservation ledger, and normalized order. Contradictory or incomplete records are marked `NeedsReview` instead of being silently revived from a stale chat snapshot.
 - 3D Printing purchase writes the stock decrement, print order, printing chat projection, ordinary reservation ledger, normalized order, and immutable reservation event in one transaction.
 - Ordinary-product and 3D Printing settlement create immutable `chats/{chatId}/sales/{saleId}` records. Firestore rules reject sale-record updates and deletes.
-- Firestore Emulator tests cover ordinary reservation lifecycle, immutable events/sales, and 3D Printing purchase plus settlement.
+- Individual offer-item sales and group-offer settlement also create immutable `chats/{chatId}/sales/{saleId}` records. Rules validate the sold offer item, settled buyer reservation, source offer seller, chat participants, item name, and price. Emulator tests reject forged offer sale prices and prohibit sale-record updates/deletes.
+- Firestore Emulator tests cover ordinary reservation lifecycle, immutable events/sales, 3D Printing purchase plus settlement, and offer sale history.
 
 Still pending:
 
-- Offer items continue to use their existing offer reservation documents, but their normalized chat-order projection and immutable sale records are not yet migrated.
+- Offer items continue to use their existing offer reservation documents, but their normalized chat-order projection and complete lifecycle event history are not yet migrated.
 - Legacy active reservations and completed sales still need a controlled, auditable backfill.
 - `offerItems` and `settledOrders` remain in use as temporary compatibility projections; client writes have not yet been disabled.
 - Production Firestore rules have not been deployed. Keep this branch and its rules tests separate from production until the remaining flows and migration are verified.
