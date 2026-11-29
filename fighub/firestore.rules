@@ -562,6 +562,41 @@ service cloud.firestore {
                         )
                         ||
                         (
+                          get(
+                            /databases/$(database)/documents/offers/$(offerId)
+                          ).data.sellerId == request.auth.uid
+                          && resource.data.status == 'Reserved'
+                          && resource.data.reservedBy is string
+                          && request.resource.data.status == 'Available'
+                          && request.resource.data.reservedBy == null
+                          && request.resource.data.reservedAt == null
+                          && getAfter(
+                            /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)/reservations/$(resource.data.reservedBy)
+                          ).data.status == 'Cancelled'
+                          && getAfter(
+                            /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)/reservations/$(resource.data.reservedBy)
+                          ).data.cancelledAt == request.time
+                          && getAfter(
+                            /databases/$(database)/documents/chats/offers_$(resource.data.reservedBy)_$(request.auth.uid)/orders/offer_$(offerId)_$(itemId)
+                          ).data.status == 'Cancelled'
+                          && getAfter(
+                            /databases/$(database)/documents/chats/offers_$(resource.data.reservedBy)_$(request.auth.uid)
+                          ).data.offerItems.hasAny([{
+                            'source': 'offer',
+                            'offerId': offerId,
+                            'itemId': itemId,
+                            'itemName': resource.data.name,
+                            'price': resource.data.price,
+                            'imagePaths': resource.data.get('imagePaths', []),
+                            'reservedBy': resource.data.reservedBy,
+                            'status': 'Cancelled',
+                          }])
+                          && request.resource.data.diff(resource.data)
+                             .affectedKeys()
+                             .hasOnly(['status', 'reservedBy', 'reservedAt'])
+                        )
+                        ||
+                        (
                           resource.data.reservedBy
                              == request.auth.uid
                           && request.resource.data.reservedBy
@@ -841,6 +876,27 @@ service cloud.firestore {
                               /databases/$(database)/documents/offers/$(offerId)
                             ).data.sellerId == request.auth.uid
                             && resource.data.status == 'Active'
+                            && request.resource.data.status == 'Cancelled'
+                            && request.resource.data.userId == resource.data.userId
+                            && request.resource.data.cancelledAt == request.time
+                            && getAfter(
+                              /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+                            ).data.status == 'Available'
+                            && getAfter(
+                              /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+                            ).data.reservedBy == null
+                            && getAfter(
+                              /databases/$(database)/documents/chats/offers_$(reservationId)_$(request.auth.uid)/orders/offer_$(offerId)_$(itemId)
+                            ).data.status == 'Cancelled'
+                            && request.resource.data.diff(resource.data)
+                               .affectedKeys().hasOnly(['status', 'cancelledAt'])
+                          )
+                          ||
+                          (
+                            get(
+                              /databases/$(database)/documents/offers/$(offerId)
+                            ).data.sellerId == request.auth.uid
+                            && resource.data.status == 'Active'
                             && request.resource.data.status == 'Settled'
                             && request.resource.data.userId == resource.data.userId
                             && request.resource.data.settledAt == request.time
@@ -893,15 +949,32 @@ service cloud.firestore {
 
             allow create: if request.auth != null
                           && request.auth.token.firebase.sign_in_provider != 'anonymous'
-                          && request.auth.uid == reservationId
+                          && (
+                            request.auth.uid == reservationId
+                            || get(
+                              /databases/$(database)/documents/offers/$(offerId)
+                            ).data.sellerId == request.auth.uid
+                          )
                           && request.resource.data.keys().hasOnly([
                             'type', 'status', 'offerId', 'itemId',
-                            'userId', 'actorId', 'occurredAt'
+                            'userId', 'actorId', 'actorRole', 'occurredAt'
                           ])
                           && request.resource.data.offerId == offerId
                           && request.resource.data.itemId == itemId
                           && request.resource.data.userId == reservationId
                           && request.resource.data.actorId == request.auth.uid
+                          && (
+                            request.auth.uid == reservationId
+                            ? request.resource.data.get('actorRole', 'buyer') == 'buyer'
+                            : (
+                              get(
+                                /databases/$(database)/documents/offers/$(offerId)
+                              ).data.sellerId == request.auth.uid
+                              && request.resource.data.actorRole == 'seller'
+                              && request.resource.data.type == 'cancelled'
+                              && request.resource.data.status == 'Cancelled'
+                            )
+                          )
                           && request.resource.data.occurredAt == request.time
                           && (
                             (
@@ -1536,8 +1609,16 @@ service cloud.firestore {
                           || (
                             request.resource.data.type == 'cancelled'
                             && request.resource.data.status == 'Cancelled'
-                            && request.resource.data.actorRole == 'buyer'
-                            && request.auth.uid == orderAfter().buyerId
+                            && (
+                              (
+                                request.resource.data.actorRole == 'buyer'
+                                && request.auth.uid == orderAfter().buyerId
+                              )
+                              || (
+                                request.resource.data.actorRole == 'seller'
+                                && request.auth.uid == orderAfter().sellerId
+                              )
+                            )
                           )
                           || (
                             request.resource.data.type == 'settled'
