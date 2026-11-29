@@ -989,6 +989,21 @@ class ChatService {
     );
   }
 
+  Future<void> notifyOfferReservationCancelled({
+    required String buyerId,
+    required String offerId,
+    required String itemName,
+    required String chatId,
+  }) async {
+    await _notifySafely(
+      userId: buyerId,
+      title: 'تم إلغاء حجز قطعة من العرض',
+      message: 'ألغى البائع حجز $itemName، وأصبحت القطعة متاحة مرة أخرى.',
+      productId: 'offer_$offerId',
+      chatId: chatId,
+    );
+  }
+
   Future<String> addReservedOfferItemToChat({
     required String offerId,
     required String itemId,
