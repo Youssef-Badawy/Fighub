@@ -133,6 +133,33 @@ try {
     firebase: { sign_in_provider: 'password' },
   }).firestore();
 
+  // Registered businesses can create and maintain their own 3D Printing profile.
+  await assertSucceeds(
+    setDoc(doc(registeredCustomer, 'print_businesses/customer-1'), {
+      ownerId: 'customer-1',
+      name: 'Customer Print Shop',
+      phone: '01000000000',
+      description: 'Registered print business',
+      active: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertSucceeds(
+    updateDoc(doc(registeredCustomer, 'print_businesses/customer-1'), {
+      name: 'Updated Print Shop',
+      phone: '01000000001',
+      description: 'Updated description',
+      active: true,
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(
+    updateDoc(doc(registeredCustomer, 'print_businesses/customer-1'), {
+      ownerId: 'someone-else',
+    }),
+  );
+
   await assertSucceeds(
     setDoc(doc(registeredCustomer, 'print_design_requests/text-only'), request),
   );
