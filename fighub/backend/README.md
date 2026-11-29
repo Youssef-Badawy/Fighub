@@ -73,3 +73,9 @@ manual cleanup path.
 Offer cleanup also refuses to destroy media belonging to sold/settled offer
 items. Their image URLs are copied into chat settlement history, so those
 assets must remain available even after the marketplace offer is removed.
+
+The Flutter `deleteUnattachedAssets` rollback helper is also paused locally:
+it records the number of orphaned URLs in debug output and returns without
+making a request that is guaranteed to receive HTTP 409. This keeps cleanup
+failure from masking the original upload/Firestore error. Orphaned uploads may
+remain until a verified cleanup mechanism is implemented.
