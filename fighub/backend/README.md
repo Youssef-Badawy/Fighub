@@ -79,3 +79,89 @@ it records the number of orphaned URLs in debug output and returns without
 making a request that is guaranteed to receive HTTP 409. This keeps cleanup
 failure from masking the original upload/Firestore error. Orphaned uploads may
 remain until a verified cleanup mechanism is implemented.
+
+
+## Firestore reservation and settlement migration (design only)
+
+The current application has two different reservation representations:
+
+- Group-offer items already have an authoritative per-buyer record at
+  `offers/{offerId}/items/{itemId}/reservations/{buyerId}`. Its status moves
+  through `Waiting`, `Active`, `Cancelled`, and `Settled`.
+- Ordinary products currently store the active buyer on the product document
+  (`reservedBy`) and copy a mutable snapshot into the chat's `offerItems`
+  array. Reservation and chat synchronization are separate operations in the
+  buyer flow.
+
+Do not create a second competing reservation ledger for group offers. Reuse
+their existing reservation documents as the authoritative lifecycle record.
+
+### Target model
+
+1. Add `products/{productId}/reservations/{buyerId}` for ordinary product
+   reservations. Keep source IDs, buyer ID, seller ID, status, created/cancelled/
+   settled timestamps, and an immutable reservation identity. Product status
+   remains a fast marketplace index, not the only audit record.
+2. Add `chats/{chatId}/orders/{orderId}` as the normalized chat read model for
+   ordinary products, offer items, and 3D Printing purchases. Use deterministic
+   IDs derived from source type and source document IDs so retries are
+   idempotent. Keep source type/path, product or offer/item IDs, buyer/seller
+   IDs, display snapshot, status, and lifecycle timestamps. The source
+   reservation/product records remain authoritative; this chat document is
+   validated against them on every state transition.
+3. Replace the mutable `settledOrders` array with immutable per-sale documents
+   under `chats/{chatId}/sales/{saleId}`. Each sale records the buyer, seller,
+   source order IDs, item snapshots, and server settlement time. A sale record
+   is created once and cannot be edited or deleted by either participant.
+4. Keep chat documents for conversation metadata, unread/read state, shipping
+   workflow, and message preview only. New clients read order and sale
+   subcollections; the old `offerItems` and `settledOrders` fields remain a
+   read-only compatibility source while legacy chats are being migrated.
+5. 3D Printing keeps its existing atomic stock decrement + order creation
+   + chat update transaction. Extend that same transaction to create the
+   normalized chat order document; do not weaken the existing catalog-source
+   validation.
+
+### Required atomic transitions
+
+- Buyer reserves an ordinary product: create the product reservation, change
+  the product to `Reserved`, and create/update its chat order in one Firestore
+  transaction.
+- Buyer reserves an offer item: create/update its existing offer reservation,
+  change the source item, and create/update the chat order in one transaction.
+  A `Waiting` reservation does not create an active order until the buyer
+  claims the first position.
+- Buyer cancellation, seller cancellation, and waitlist promotion update the
+  source record, reservation record, chat order, and chat preview atomically.
+- Individual sale and two-party settlement validate every source and active
+  reservation before atomically changing source/reservation/order state and
+  creating immutable sale history. Confirmation flags are not proof of a
+  valid sale by themselves.
+- Retrying any client operation must be idempotent. A duplicate retry must not
+  create a second order or sale.
+
+### Safe rollout
+
+1. Add emulator fixtures and tests for each valid transition and forged writes:
+   participant replacement, cross-seller source IDs, altered item price/name,
+   unauthorized cancellation, skipping waitlist priority, reactivating a sold
+   item, duplicate sale IDs, fabricated sale snapshots, and direct mutation of
+   legacy arrays.
+2. Add new records and readers behind a per-chat model version. Continue to
+   read legacy arrays for existing chats; do not make them authoritative for
+   new chats.
+3. Move every writer together: buyer reserve, seller reserve/cancel, buyer
+   cancel, waitlist claim, offer rebook, individual sale, group settlement,
+   3D Printing purchase, reconciliation, shipping selection, and chat totals.
+4. Backfill legacy active reservations and completed sales with an idempotent,
+   admin-controlled migration. Verify source records and participants before
+   writing; quarantine ambiguous or inconsistent legacy entries instead of
+   guessing.
+5. After the minimum supported app version reads the new subcollections,
+   deploy rules that reject all client writes to `offerItems` and
+   `settledOrders`. Keep legacy reads until migration verification is complete.
+6. Only then remove the old array readers and fields in a later release.
+
+This section is an implementation contract, not a claim that the migration is
+already deployed. No production schema or Firestore rules are changed by
+documenting this plan.
