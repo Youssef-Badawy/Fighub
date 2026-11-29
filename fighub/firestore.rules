@@ -113,6 +113,17 @@ service cloud.firestore {
                         )
                       )
                       || (
+                        resource.data.sellerId == request.auth.uid
+                        && resource.data.status == 'Reserved'
+                        && resource.data.get('isDeleted', false) != true
+                        && request.resource.data.status == 'Available'
+                        && request.resource.data.reservedBy == null
+                        && request.resource.data.reservedAt == null
+                        && request.resource.data.diff(resource.data)
+                           .affectedKeys()
+                           .hasOnly(['status', 'reservedBy', 'reservedAt', 'updatedAt'])
+                      )
+                      || (
                         request.auth.uid != resource.data.sellerId
                         && resource.data.status == 'Available'
                         && resource.data.get('isDeleted', false) != true
