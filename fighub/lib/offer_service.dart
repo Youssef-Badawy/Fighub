@@ -411,6 +411,9 @@ class OfferService {
     final reservationReference = itemReference
         .collection('reservations')
         .doc(uid);
+    final eventCollection = reservationReference.collection('events');
+    final waitingEventRef = eventCollection.doc();
+    final reservedEventRef = eventCollection.doc();
 
     await _firestore.runTransaction((transaction) async {
       final offerSnapshot = await transaction.get(_offers.doc(offerId));
@@ -475,6 +478,12 @@ class OfferService {
         transaction.update(itemReference, {
           'waitingUsers': [...waitingUsers, uid],
         });
+        transaction.set(waitingEventRef, {
+          'type': 'waitlisted', 'status': 'Waiting',
+          'offerId': offerId, 'itemId': itemId,
+          'userId': uid, 'actorId': uid,
+          'occurredAt': FieldValue.serverTimestamp(),
+        });
 
         return;
       }
@@ -493,6 +502,12 @@ class OfferService {
         'reservedBy': uid,
         'reservedAt': FieldValue.serverTimestamp(),
         'waitingUsers': waitingUsers,
+      });
+      transaction.set(reservedEventRef, {
+        'type': 'reserved', 'status': 'Active',
+        'offerId': offerId, 'itemId': itemId,
+        'userId': uid, 'actorId': uid,
+        'occurredAt': FieldValue.serverTimestamp(),
       });
     });
 
@@ -522,6 +537,7 @@ class OfferService {
     final reservationReference = itemReference
         .collection('reservations')
         .doc(uid);
+    final eventRef = reservationReference.collection('events').doc();
 
     await _firestore.runTransaction((transaction) async {
       final offerSnapshot = await transaction.get(_offers.doc(offerId));
@@ -578,6 +594,12 @@ class OfferService {
         'reservedAt': FieldValue.serverTimestamp(),
         'waitingUsers': waitingUsers.sublist(1),
       });
+      transaction.set(eventRef, {
+        'type': 'claimed', 'status': 'Active',
+        'offerId': offerId, 'itemId': itemId,
+        'userId': uid, 'actorId': uid,
+        'occurredAt': FieldValue.serverTimestamp(),
+      });
     });
 
     await _syncReservedOfferItem(
@@ -630,6 +652,7 @@ class OfferService {
     final reservationReference = itemReference
         .collection('reservations')
         .doc(uid);
+    final eventRef = reservationReference.collection('events').doc();
 
     await _firestore.runTransaction((transaction) async {
       final itemSnapshot = await transaction.get(itemReference);
@@ -676,6 +699,12 @@ class OfferService {
         'reservedBy': null,
         'reservedAt': null,
         'waitingUsers': waitingUsers,
+      });
+      transaction.set(eventRef, {
+        'type': 'cancelled', 'status': 'Cancelled',
+        'offerId': offerId, 'itemId': itemId,
+        'userId': uid, 'actorId': uid,
+        'occurredAt': FieldValue.serverTimestamp(),
       });
     });
 
