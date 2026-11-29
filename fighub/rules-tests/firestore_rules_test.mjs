@@ -850,6 +850,93 @@ try {
   await assertFails(updateDoc(printingSaleRef, { status: 'Cancelled' }));
   await assertFails(deleteDoc(printingSaleRef));
 
+  // Group-offer sales also create immutable history tied to the sold source
+  // item and its settled buyer reservation in the same atomic write.
+  const offerSeller = env.authenticatedContext('not-admin', {
+    firebase: { sign_in_provider: 'password' },
+  }).firestore();
+  const offerSaleRef = doc(
+    offerSeller,
+    'chats/offers_customer-1_not-admin/sales/offer_sale-offer_sale-item',
+  );
+  const offerItemRef = doc(offerSeller, 'offers/sale-offer/items/sale-item');
+  const offerReservationRef = doc(
+    offerSeller,
+    'offers/sale-offer/items/sale-item/reservations/customer-1',
+  );
+  const forgedOfferSale = writeBatch(offerSeller);
+  forgedOfferSale.update(offerItemRef, {
+    status: 'Sold',
+    soldTo: 'customer-1',
+    soldAt: serverTimestamp(),
+  });
+  forgedOfferSale.update(offerReservationRef, {
+    status: 'Settled',
+    settledAt: serverTimestamp(),
+  });
+  forgedOfferSale.set(offerSaleRef, {
+    saleId: 'offer_sale-offer_sale-item',
+    source: 'offer',
+    offerId: 'sale-offer',
+    itemId: 'sale-item',
+    buyerId: 'customer-1',
+    sellerId: 'not-admin',
+    chatId: 'offers_customer-1_not-admin',
+    itemName: 'Sale offer item',
+    price: '1',
+    imagePaths: [],
+    status: 'Settled',
+    soldAt: serverTimestamp(),
+    createdAt: serverTimestamp(),
+  });
+  await assertFails(forgedOfferSale.commit());
+
+  const validOfferSale = writeBatch(offerSeller);
+  validOfferSale.update(offerItemRef, {
+    status: 'Sold',
+    soldTo: 'customer-1',
+    soldAt: serverTimestamp(),
+  });
+  validOfferSale.update(offerReservationRef, {
+    status: 'Settled',
+    settledAt: serverTimestamp(),
+  });
+  validOfferSale.update(
+    doc(offerSeller, 'chats/offers_customer-1_not-admin'),
+    {
+      offerItems: [{
+        source: 'offer',
+        offerId: 'sale-offer',
+        itemId: 'sale-item',
+        itemName: 'Sale offer item',
+        price: '350',
+        imagePaths: [],
+        reservedBy: 'customer-1',
+        status: 'Settled',
+        soldTo: 'customer-1',
+      }],
+      updatedAt: serverTimestamp(),
+    },
+  );
+  validOfferSale.set(offerSaleRef, {
+    saleId: 'offer_sale-offer_sale-item',
+    source: 'offer',
+    offerId: 'sale-offer',
+    itemId: 'sale-item',
+    buyerId: 'customer-1',
+    sellerId: 'not-admin',
+    chatId: 'offers_customer-1_not-admin',
+    itemName: 'Sale offer item',
+    price: '350',
+    imagePaths: [],
+    status: 'Settled',
+    soldAt: serverTimestamp(),
+    createdAt: serverTimestamp(),
+  });
+  await assertSucceeds(validOfferSale.commit());
+  await assertFails(updateDoc(offerSaleRef, { price: '1' }));
+  await assertFails(deleteDoc(offerSaleRef));
+
   const anonymousCustomer = env.authenticatedContext('anonymous-1', {
     firebase: { sign_in_provider: 'anonymous' },
   }).firestore();
