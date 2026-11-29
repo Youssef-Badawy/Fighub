@@ -296,6 +296,15 @@ async function handleCloudinaryDeletion(body, payload, idToken, env) {
           headers: { 'Content-Type': 'application/json' },
         });
       }
+      const sourceStatus = readStringField(source.fields, 'status');
+      if (sourceStatus === 'Sold' || sourceStatus === 'Settled') {
+        return new Response(JSON.stringify({
+          error: 'Sold offer item assets must be retained for chat history',
+        }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
       const allowed = new Set([
         ...readStringArray(source.fields, 'imagePaths'),
         readStringField(source.fields, 'imagePath'),
