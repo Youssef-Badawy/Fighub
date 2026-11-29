@@ -646,29 +646,39 @@ class OfferService {
     required String itemId,
   }) async {
     final uid = _registeredUid;
+    if (offerId.isEmpty || itemId.isEmpty) {
+      throw ArgumentError('Offer ID and item ID are required.');
+    }
 
-    final itemReference = _offers.doc(offerId).collection('items').doc(itemId);
+    final offerReference = _offers.doc(offerId);
+    final itemReference = offerReference.collection('items').doc(itemId);
+    final reservationReference =
+        itemReference.collection('reservations').doc(uid);
+    final eventReference =
+        reservationReference.collection('events').doc();
 
-    final reservationReference = itemReference
-        .collection('reservations')
-        .doc(uid);
-    final eventRef = reservationReference.collection('events').doc();
-
-    final cancelledFromWaitingList =
-        await _firestore.runTransaction<bool>((transaction) async {
+    await _firestore.runTransaction<void>((transaction) async {
+      // Read every source and projection document before performing writes.
+      final offerSnapshot = await transaction.get(offerReference);
       final itemSnapshot = await transaction.get(itemReference);
       final reservationSnapshot = await transaction.get(reservationReference);
 
-      if (!itemSnapshot.exists) {
+      if (!offerSnapshot.exists || !itemSnapshot.exists) {
         throw StateError('Offer item not found.');
       }
       if (!reservationSnapshot.exists) {
         throw StateError('Reservation not found.');
       }
 
+      final offerData = offerSnapshot.data() ?? {};
       final itemData = itemSnapshot.data() ?? {};
       final reservationData = reservationSnapshot.data() ?? {};
-      if (itemData['status'] == 'Sold') {
+      final sellerId = offerData['sellerId'] as String? ?? '';
+      if (sellerId.isEmpty || sellerId == uid) {
+        throw StateError('Invalid offer seller.');
+      }
+      if (itemData['status'] == 'Sold' ||
+          reservationData['status'] == 'Settled') {
         throw StateError('A sold item cannot be cancelled.');
       }
 
@@ -677,14 +687,16 @@ class OfferService {
           ? rawWaitingUsers.whereType<String>().toList()
           : <String>[];
 
-      if (reservationData['status'] == 'Waiting') {
+      final isWaiting = reservationData['status'] == 'Waiting';
+      if (isWaiting) {
         final itemStatus = itemData['status'];
         final reservedBy = itemData['reservedBy'] as String?;
         final validWaitingItem =
             (itemStatus == 'Reserved' &&
                 reservedBy != null &&
                 reservedBy != uid) ||
-            (itemStatus == 'Available' && reservedBy == null);
+            (itemStatus == 'Available' &&
+                (reservedBy == null || reservedBy.isEmpty));
         if (!validWaitingItem || !waitingUsers.contains(uid)) {
           throw StateError('Waiting-list entry is no longer active.');
         }
@@ -696,7 +708,7 @@ class OfferService {
         transaction.update(itemReference, {
           'waitingUsers': waitingUsers.where((id) => id != uid).toList(),
         });
-        transaction.set(eventRef, {
+        transaction.set(eventReference, {
           'type': 'waitlist_cancelled',
           'status': 'Cancelled',
           'offerId': offerId,
@@ -705,12 +717,51 @@ class OfferService {
           'actorId': uid,
           'occurredAt': FieldValue.serverTimestamp(),
         });
-        return true;
+        return;
       }
 
       if (reservationData['status'] != 'Active' ||
+          itemData['status'] != 'Reserved' ||
           itemData['reservedBy'] != uid) {
         throw StateError('Reservation is no longer active.');
+      }
+
+      // Active offer reservations have a directional buyer/seller chat.
+      // Keep its compatibility projection in the same transaction as the
+      // authoritative offer item and reservation transition.
+      final chatId = 'offers_${uid}_${sellerId}';
+      final chatReference = _firestore.collection('chats').doc(chatId);
+      final chatSnapshot = await transaction.get(chatReference);
+      List<Map<String, dynamic>>? updatedChatItems;
+
+      if (chatSnapshot.exists) {
+        final chatData = chatSnapshot.data() ?? {};
+        final participants = chatData['participants'];
+        if (chatData['chatType'] != 'offers' ||
+            chatData['buyerId'] != uid ||
+            chatData['sellerId'] != sellerId ||
+            participants is! List ||
+            !participants.contains(uid) ||
+            !participants.contains(sellerId)) {
+          throw StateError('Offer chat participants do not match the reservation.');
+        }
+
+        final rawItems = chatData['offerItems'];
+        final chatItems = rawItems is List
+            ? rawItems.whereType<Map>()
+                .map((item) => Map<String, dynamic>.from(item)).toList()
+            : <Map<String, dynamic>>[];
+        final matchingIndex = chatItems.indexWhere((item) =>
+            item['source'] == 'offer' &&
+            item['offerId'] == offerId &&
+            item['itemId'] == itemId &&
+            item['reservedBy'] == uid &&
+            item['status'] == 'Reserved');
+        if (matchingIndex < 0) {
+          throw StateError('The active offer is missing from its purchase chat.');
+        }
+        chatItems[matchingIndex]['status'] = 'Cancelled';
+        updatedChatItems = chatItems;
       }
 
       transaction.update(reservationReference, {
@@ -723,7 +774,7 @@ class OfferService {
         'reservedAt': null,
         'waitingUsers': waitingUsers,
       });
-      transaction.set(eventRef, {
+      transaction.set(eventReference, {
         'type': 'cancelled',
         'status': 'Cancelled',
         'offerId': offerId,
@@ -732,48 +783,15 @@ class OfferService {
         'actorId': uid,
         'occurredAt': FieldValue.serverTimestamp(),
       });
-      return false;
-    });
-
-    if (cancelledFromWaitingList) return;
-
-    const retryableCodes = {
-      'aborted',
-      'deadline-exceeded',
-      'internal',
-      'resource-exhausted',
-      'unavailable',
-    };
-
-    for (var attempt = 0; attempt < 3; attempt++) {
-      try {
-        final offerSnapshot = await _offers.doc(offerId).get();
-        final sellerId = offerSnapshot.data()?['sellerId'] as String? ?? '';
-        if (sellerId.isNotEmpty && sellerId != uid) {
-          await ChatService().removeReservedOfferItemFromChat(
-            offerId: offerId,
-            itemId: itemId,
-            sellerId: sellerId,
-          );
-        }
-        break;
-      } on FirebaseException catch (error, stackTrace) {
-        final shouldRetry = retryableCodes.contains(error.code) && attempt < 2;
-        if (!shouldRetry) {
-          debugPrint('FIGHUB OFFER CHAT CANCEL SYNC ERROR: $error');
-          debugPrintStack(stackTrace: stackTrace);
-          break;
-        }
-
-        await Future<void>.delayed(
-          Duration(milliseconds: 300 * (1 << attempt)),
-        );
-      } catch (error, stackTrace) {
-        debugPrint('FIGHUB OFFER CHAT CANCEL SYNC ERROR: $error');
-        debugPrintStack(stackTrace: stackTrace);
-        break;
+      if (updatedChatItems != null) {
+        transaction.update(chatReference, {
+          'offerItems': updatedChatItems,
+          'settlementBuyerConfirmed': false,
+          'settlementSellerConfirmed': false,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
       }
-    }
+    });
   }
 
   bool isOfferActive(Offer offer) {
