@@ -990,7 +990,6 @@ service cloud.firestore {
                  'imagePaths': order.imagePaths,
                  'reservedBy': request.auth.uid,
                  'status': 'Reserved',
-                 'orderId': 'product_' + orderId
                }]);
       }
 
