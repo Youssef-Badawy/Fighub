@@ -688,7 +688,7 @@ class _SellerDashboardPageState
                                   selected:
                                       product.status ==
                                           'Available',
-                                  onSelected: product.status == 'Reserved'
+                                  onSelected: product.status == 'Available'
                                       ? null
                                       : (_) => _changeStatus(
                                           product,
