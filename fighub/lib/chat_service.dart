@@ -364,7 +364,7 @@ class ChatService {
         throw StateError('A settled reservation cannot be rebooked.');
       }
       if (orderSnapshot.exists &&
-          ordinaryOrderSnapshot.data()?['status'] == 'Settled') {
+          orderSnapshot.data()?['status'] == 'Settled') {
         throw StateError('A completed order cannot be rebooked.');
       }
 
@@ -1295,6 +1295,11 @@ class ChatService {
       late DocumentSnapshot<Map<String, dynamic>> ordinaryReservationSnapshot;
       late DocumentSnapshot<Map<String, dynamic>> ordinaryOrderSnapshot;
       late DocumentSnapshot<Map<String, dynamic>> ordinarySaleSnapshot;
+      late DocumentReference<Map<String, dynamic>> ordinaryProductRef;
+      late DocumentReference<Map<String, dynamic>> ordinaryReservationRef;
+      late DocumentReference<Map<String, dynamic>> ordinaryEventRef;
+      late DocumentReference<Map<String, dynamic>> ordinaryOrderRef;
+      late DocumentReference<Map<String, dynamic>> ordinarySaleRef;
 
       if (itemSource == 'offer') {
         final offerId = selected['offerId'] as String? ?? '';
@@ -1312,18 +1317,33 @@ class ChatService {
         if (productId.isEmpty) {
           throw StateError('Product information is incomplete.');
         }
-        productRef = _firestore.collection('products').doc(productId);
-        sourceSnapshot = await transaction.get(productRef);
-        reservationRef = productRef.collection('reservations').doc(buyerId);
-        orderRef = chatRef.collection('orders').doc('product_$productId');
-        saleRef = chatRef.collection('sales').doc('product_$productId');
-        reservationSnapshot = await transaction.get(reservationRef);
-        orderSnapshot = await transaction.get(orderRef);
-        saleSnapshot = await transaction.get(saleRef);
+        final productDocumentRef =
+            _firestore.collection('products').doc(productId);
+        final reservationDocumentRef =
+            productDocumentRef.collection('reservations').doc(buyerId);
+        final orderDocumentRef =
+            chatRef.collection('orders').doc('product_$productId');
+        final saleDocumentRef =
+            chatRef.collection('sales').doc('product_$productId');
+        final eventDocumentRef =
+            reservationDocumentRef.collection('events').doc();
+        productRef = productDocumentRef;
+        sourceSnapshot = await transaction.get(productDocumentRef);
+        reservationRef = reservationDocumentRef;
+        orderRef = orderDocumentRef;
+        saleRef = saleDocumentRef;
+        reservationSnapshot = await transaction.get(reservationDocumentRef);
+        orderSnapshot = await transaction.get(orderDocumentRef);
+        saleSnapshot = await transaction.get(saleDocumentRef);
+        ordinaryProductRef = productDocumentRef;
+        ordinaryReservationRef = reservationDocumentRef;
+        ordinaryOrderRef = orderDocumentRef;
+        ordinarySaleRef = saleDocumentRef;
+        ordinaryEventRef = eventDocumentRef;
         ordinaryReservationSnapshot = reservationSnapshot;
         ordinaryOrderSnapshot = orderSnapshot;
         ordinarySaleSnapshot = saleSnapshot;
-        eventRef = reservationRef.collection('events').doc();
+        eventRef = eventDocumentRef;
       } else {
         throw StateError('Unsupported reserved item type.');
       }
@@ -1344,9 +1364,12 @@ class ChatService {
             offerSnapshot.data()?['sellerId'] != sellerId) {
           throw StateError('This offer does not belong to the chat seller.');
         }
-        final reservation = reservationSnapshot.data();
-        if (reservation == null ||
-            reservation['userId'] != buyerId ||
+        final offerReservationSnapshot = reservationSnapshot;
+        if (offerReservationSnapshot == null) {
+          throw StateError('The offer reservation is missing.');
+        }
+        final reservation = offerReservationSnapshot.data();
+        if (reservation['userId'] != buyerId ||
             reservation['status'] != 'Active') {
           throw StateError('The offer reservation is no longer active.');
         }
@@ -1409,18 +1432,6 @@ class ChatService {
         });
       } else {
         final now = FieldValue.serverTimestamp();
-        final ordinaryProductRef = productRef;
-        final ordinaryReservationRef = reservationRef;
-        final ordinaryEventRef = eventRef;
-        final ordinaryOrderRef = orderRef;
-        final ordinarySaleRef = saleRef;
-        if (ordinaryProductRef == null ||
-            ordinaryReservationRef == null ||
-            ordinaryEventRef == null ||
-            ordinaryOrderRef == null ||
-            ordinarySaleRef == null) {
-          throw StateError('Ordinary product settlement references are incomplete.');
-        }
         if (ordinarySaleSnapshot.exists) {
           throw StateError('A sale record already exists for this product reservation.');
         }
