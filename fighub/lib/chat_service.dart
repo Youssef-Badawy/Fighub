@@ -300,6 +300,169 @@ class ChatService {
     return chatId;
   }
 
+  /// Reserves an ordinary product and writes its purchase-chat projection
+  /// in the same Firestore transaction. Product details always come from the
+  /// source product document, never from a caller-provided snapshot.
+  Future<String> reserveProductAndCreateChat({
+    required String productId,
+    required String sellerId,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null || user.isAnonymous) {
+      throw StateError('A registered buyer account is required.');
+    }
+    if (productId.isEmpty || sellerId.isEmpty || sellerId == user.uid) {
+      throw ArgumentError('A valid product and seller are required.');
+    }
+
+    final productRef = _firestore.collection('products').doc(productId);
+    final chatId = _resolveTypedChatId(
+      buyerId: user.uid,
+      sellerId: sellerId,
+      chatType: 'ordinary',
+    );
+    final chatRef = _firestore.collection('chats').doc(chatId);
+    var addedNewItem = false;
+
+    await _firestore.runTransaction((transaction) async {
+      // Firestore transactions require every read to happen before any write.
+      final productSnapshot = await transaction.get(productRef);
+      final chatSnapshot = await transaction.get(chatRef);
+      if (!productSnapshot.exists) throw StateError('Product not found.');
+
+      final product = productSnapshot.data()!;
+      if (product['sellerId'] != sellerId ||
+          product['isDeleted'] == true ||
+          product['productType'] == 'print_order') {
+        throw StateError('This product cannot be reserved.');
+      }
+
+      final status = product['status'] as String? ?? 'Available';
+      final reservedBy = product['reservedBy'] as String?;
+      final alreadyReservedByBuyer =
+          status == 'Reserved' && reservedBy == user.uid;
+      if (!alreadyReservedByBuyer &&
+          (status != 'Available' ||
+              (reservedBy != null && reservedBy.isNotEmpty))) {
+        throw StateError('Product is no longer available.');
+      }
+
+      final sourceName = product['name']?.toString().trim() ?? '';
+      final sourcePrice = product['price']?.toString().trim() ?? '';
+      if (sourceName.isEmpty || sourcePrice.isEmpty) {
+        throw StateError('Product details are incomplete.');
+      }
+      final rawImages = product['imagePaths'];
+      final images = rawImages is List
+          ? rawImages.whereType<String>()
+              .map((url) => url.trim())
+              .where((url) => url.isNotEmpty).toList()
+          : <String>[];
+      final legacyImage = product['imagePath']?.toString().trim() ?? '';
+      if (images.isEmpty && legacyImage.isNotEmpty) {
+        images.add(legacyImage);
+      }
+
+      final newItem = <String, dynamic>{
+        'source': 'product',
+        'productId': productId,
+        'itemId': productId,
+        'itemName': sourceName,
+        'price': sourcePrice,
+        'imagePaths': images,
+        'reservedBy': user.uid,
+        'status': 'Reserved',
+      };
+
+      final items = <Map<String, dynamic>>[];
+      if (chatSnapshot.exists) {
+        final chat = chatSnapshot.data()!;
+        final participants = chat['participants'];
+        if ((chat['chatType'] != null && chat['chatType'] != 'ordinary') ||
+            chat['buyerId'] != user.uid ||
+            chat['sellerId'] != sellerId ||
+            participants is! List ||
+            !participants.contains(user.uid) ||
+            !participants.contains(sellerId)) {
+          throw StateError('Chat participants do not match.');
+        }
+        final rawItems = chat['offerItems'];
+        if (rawItems is List) {
+          items.addAll(
+            rawItems.whereType<Map>()
+                .map((item) => Map<String, dynamic>.from(item)),
+          );
+        }
+      }
+
+      final existingIndex = items.indexWhere(
+        (item) => item['source'] == 'product' &&
+            item['productId'] == productId,
+      );
+      if (existingIndex >= 0) {
+        final existing = items[existingIndex];
+        if (existing['status'] == 'Sold') {
+          throw StateError('This product already belongs to a completed sale.');
+        }
+        if (existing['status'] != 'Reserved' &&
+            existing['status'] != 'Cancelled') {
+          throw StateError('The existing purchase item has an invalid state.');
+        }
+        items[existingIndex] = newItem;
+        addedNewItem = existing['status'] != 'Reserved';
+      } else {
+        items.add(newItem);
+        addedNewItem = true;
+      }
+
+      if (!alreadyReservedByBuyer) {
+        transaction.update(productRef, {
+          'status': 'Reserved',
+          'reservedBy': user.uid,
+          'reservedAt': FieldValue.serverTimestamp(),
+        });
+      }
+
+      if (chatSnapshot.exists) {
+        transaction.update(chatRef, {
+          'offerItems': items,
+          'settlementBuyerConfirmed': false,
+          'settlementSellerConfirmed': false,
+          'updatedAt': FieldValue.serverTimestamp(),
+          'lastMessage': 'تم حجز $sourceName',
+        });
+      } else {
+        transaction.set(chatRef, {
+          'productId': 'combined_$chatId',
+          'productName': 'حساب مشتريات المنتجات',
+          'chatType': 'ordinary',
+          'buyerId': user.uid,
+          'sellerId': sellerId,
+          'participants': [user.uid, sellerId],
+          'offerItems': items,
+          'settlementBuyerConfirmed': false,
+          'settlementSellerConfirmed': false,
+          'settledOrders': <Map<String, dynamic>>[],
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+          'lastMessage': 'تم حجز $sourceName',
+        });
+        addedNewItem = true;
+      }
+    });
+
+    if (addedNewItem) {
+      await _notifySafely(
+        userId: sellerId,
+        title: 'حجز منتج جديد',
+        message: 'تم حجز منتج بواسطة مشتري.',
+        productId: productId,
+        chatId: chatId,
+      );
+    }
+    return chatId;
+  }
+
   Future<String> addReservedProductToChat({
     required String productId,
     required String productName,
