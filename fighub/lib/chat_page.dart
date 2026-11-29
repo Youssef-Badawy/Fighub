@@ -1374,10 +1374,18 @@ class _ChatPageState extends State<ChatPage> {
               );
             },
           ),
-          StreamBuilder<Map<String, dynamic>?>(
-            stream: _chatStream,
-            builder: (context, snapshot) {
-              final data = snapshot.data;
+          StreamBuilder<List<Map<String, dynamic>>>(
+            stream: _ordersStream,
+            builder: (context, orderSnapshot) {
+              final normalizedOrders = orderSnapshot.data ?? const [];
+              return StreamBuilder<List<Map<String, dynamic>>>(
+                stream: _salesStream,
+                builder: (context, salesSnapshot) {
+                  final normalizedSales = salesSnapshot.data ?? const [];
+                  return StreamBuilder<Map<String, dynamic>?>(
+                    stream: _chatStream,
+                    builder: (context, snapshot) {
+                      final data = snapshot.data;
               if (data == null) return const SizedBox.shrink();
 
               final chatType = _chatService.chatTypeFor({
@@ -1393,17 +1401,24 @@ class _ChatPageState extends State<ChatPage> {
               };
 
               final rawItems = data['offerItems'];
-              final items = rawItems is List
+              final legacyItems = rawItems is List
                   ? rawItems
-                        .whereType<Map>()
-                        .map((item) => Map<String, dynamic>.from(item))
-                        .where(
-                          (item) =>
-                              item['status'] != 'Cancelled' &&
-                              item['status'] != 'Settled',
-                        )
-                        .toList()
+                      .whereType<Map>()
+                      .map((item) => Map<String, dynamic>.from(item))
+                      .where((item) =>
+                          item['status'] != 'Cancelled' &&
+                          item['status'] != 'Settled')
+                      .toList()
                   : <Map<String, dynamic>>[];
+              final items = normalizedOrders.isNotEmpty
+                  ? normalizedOrders
+                      .where((order) => order['status'] == 'Reserved')
+                      .map((order) => <String, dynamic>{
+                            ...order,
+                            'reservedBy': order['buyerId'],
+                          })
+                      .toList()
+                  : legacyItems;
 
               double total = 0;
               for (final item in items) {
@@ -1417,15 +1432,23 @@ class _ChatPageState extends State<ChatPage> {
                   ? rawHistory.whereType<Map>().toList()
                   : <Map>[];
 
-              final soldItems = <Map<String, dynamic>>[];
+              final legacySoldItems = <Map<String, dynamic>>[];
               for (final order in history) {
                 final orderItems = order['items'];
                 if (orderItems is List) {
                   for (final rawItem in orderItems.whereType<Map>()) {
-                    soldItems.add(Map<String, dynamic>.from(rawItem));
+                    legacySoldItems.add(Map<String, dynamic>.from(rawItem));
                   }
                 }
               }
+              final soldItems = normalizedSales.isNotEmpty
+                  ? normalizedSales
+                      .map((sale) => <String, dynamic>{
+                            ...sale,
+                            'itemName': sale['itemName'] ?? sale['name'],
+                          })
+                      .toList()
+                  : legacySoldItems;
 
               if (items.isEmpty && soldItems.isEmpty) {
                 return const SizedBox.shrink();
@@ -1488,6 +1511,10 @@ class _ChatPageState extends State<ChatPage> {
                     ],
                   ],
                 ),
+                      );
+                    },
+                  );
+                },
               );
             },
           ),
