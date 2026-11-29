@@ -917,6 +917,75 @@ try {
     ),
   );
 
+  // Rebooking the same buyer must reactivate the source reservation and
+  // normalized order together, with a new immutable rebook event.
+  const offerRebookBatch = writeBatch(registeredCustomer);
+  offerRebookBatch.update(
+    doc(registeredCustomer, 'offers/offer-1/items/item-1'),
+    {
+      status: 'Reserved',
+      reservedBy: 'customer-1',
+      reservedAt: serverTimestamp(),
+      waitingUsers: [],
+    },
+  );
+  offerRebookBatch.update(
+    doc(registeredCustomer, 'offers/offer-1/items/item-1/reservations/customer-1'),
+    { status: 'Active', cancelledAt: null },
+  );
+  offerRebookBatch.update(
+    doc(registeredCustomer, 'chats/offers_customer-1_not-admin'),
+    {
+      offerItems: [
+        {
+          source: 'offer',
+          offerId: 'sale-offer',
+          itemId: 'sale-item',
+          itemName: 'Sale offer item',
+          price: '350',
+          imagePaths: [],
+          reservedBy: 'customer-1',
+          status: 'Reserved',
+        },
+        {
+          source: 'offer',
+          offerId: 'offer-1',
+          itemId: 'item-1',
+          itemName: 'Test offer item',
+          price: '100',
+          imagePaths: [],
+          reservedBy: 'customer-1',
+          status: 'Reserved',
+        },
+      ],
+      settlementBuyerConfirmed: false,
+      settlementSellerConfirmed: false,
+      updatedAt: serverTimestamp(),
+    },
+  );
+  offerRebookBatch.update(
+    doc(registeredCustomer, 'chats/offers_customer-1_not-admin/orders/offer_offer-1_item-1'),
+    { status: 'Reserved', updatedAt: serverTimestamp() },
+  );
+  offerRebookBatch.set(
+    doc(registeredCustomer, 'chats/offers_customer-1_not-admin/orders/offer_offer-1_item-1/events/rebook-event'),
+    {
+      orderId: 'offer_offer-1_item-1',
+      source: 'offer',
+      offerId: 'offer-1',
+      itemId: 'item-1',
+      buyerId: 'customer-1',
+      sellerId: 'not-admin',
+      chatId: 'offers_customer-1_not-admin',
+      type: 'rebooked',
+      status: 'Reserved',
+      actorId: 'customer-1',
+      actorRole: 'buyer',
+      occurredAt: serverTimestamp(),
+    },
+  );
+  await assertSucceeds(offerRebookBatch.commit());
+
   // A customer cannot decrement company stock without creating the
   // corresponding order and updating the buyer/seller printing chat.
   await assertFails(
