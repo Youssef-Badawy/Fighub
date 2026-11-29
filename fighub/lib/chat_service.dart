@@ -2062,7 +2062,8 @@ class ChatService {
         final productOrderRefs =
             <String, DocumentReference<Map<String, dynamic>>>{};
 
-        for (final item in items.where((item) => item['status'] == 'Reserved')) {
+        for (final item in items.where((item) =>
+            item['status'] == 'Reserved' || item['status'] == 'Settled')) {
           final source = item['source'] as String? ??
               (item['offerId'] != null ? 'offer' :
                item['productId'] != null ? 'product' : '');
@@ -2133,7 +2134,8 @@ class ChatService {
         }
 
         for (final item in items) {
-          if (item['status'] != 'Reserved') continue;
+          final wasSettled = item['status'] == 'Settled';
+          if (item['status'] != 'Reserved' && !wasSettled) continue;
           final source = item['source'] as String? ??
               (item['offerId'] != null ? 'offer' :
                item['productId'] != null ? 'product' : '');
@@ -2214,10 +2216,12 @@ class ChatService {
                 reservationData?['chatId'] == chatId &&
                 orderData?['source'] == 'product' &&
                 orderData?['chatId'] == chatId &&
+                orderData?['orderId'] == 'product_$productId' &&
                 orderData?['productId'] == productId &&
                 orderData?['buyerId'] == currentBuyerId &&
                 orderData?['sellerId'] == sellerId &&
-                orderData?['status'] == 'Reserved';
+                orderData?['itemName'] == sourceData?['name'] &&
+                orderData?['price'] == sourceData?['price'];
             final isSettledForBuyer = sourceData?['status'] == 'Sold' &&
                 sourceData?['soldTo'] == currentBuyerId &&
                 reservationData?['status'] == 'Settled' &&
@@ -2239,8 +2243,9 @@ class ChatService {
                 sourceData['status'] == 'Reserved' &&
                 sourceData['reservedBy'] == currentBuyerId &&
                 hasConsistentLedgerAndOrder &&
-                reservationData?['status'] == 'Active';
-            if (!isActive) {
+                reservationData?['status'] == 'Active' &&
+                orderData?['status'] == 'Reserved';
+            if (!isActive || wasSettled) {
               final isConfirmedCancellation =
                   sourceData?['status'] == 'Available' &&
                   (sourceData?['reservedBy'] == null ||
