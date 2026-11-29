@@ -555,6 +555,7 @@ class ChatService {
       chatType: chatType,
     );
     final ref = _firestore.collection('chats').doc(chatId);
+    final saleRef = ref.collection('sales').doc('offer_${offerId}_${itemId}');
     final newItem = <String, dynamic>{
       'source': 'product',
       'productId': productId,
@@ -570,6 +571,8 @@ class ChatService {
 
     await _firestore.runTransaction((transaction) async {
       final snapshot = await transaction.get(ref);
+      final saleSnapshot = await transaction.get(saleRef);
+      if (saleSnapshot.exists) return;
 
       if (!snapshot.exists) {
         transaction.set(ref, {
@@ -1042,6 +1045,8 @@ class ChatService {
 
     await _firestore.runTransaction((transaction) async {
       final snapshot = await transaction.get(ref);
+      final saleSnapshot = await transaction.get(saleRef);
+      if (saleSnapshot.exists) return;
 
       if (!snapshot.exists) {
         transaction.set(ref, {
@@ -1081,22 +1086,6 @@ class ChatService {
                 .map((item) => Map<String, dynamic>.from(item))
                 .toList()
           : <Map<String, dynamic>>[];
-
-      // Never restore an item that already belongs to a completed sale.
-      final rawSettledOrders = data['settledOrders'];
-      final wasSettled =
-          rawSettledOrders is List &&
-          rawSettledOrders.whereType<Map>().any((order) {
-            final orderItems = order['items'];
-            return orderItems is List &&
-                orderItems.whereType<Map>().any(
-                  (settledItem) =>
-                      settledItem['offerId'] == offerId &&
-                      settledItem['itemId'] == itemId,
-                );
-          });
-
-      if (wasSettled) return;
 
       final index = items.indexWhere(
         (item) => item['offerId'] == offerId && item['itemId'] == itemId,
@@ -1925,6 +1914,7 @@ class ChatService {
       chatType: 'offers',
     );
     final ref = _firestore.collection('chats').doc(chatId);
+    final saleRef = ref.collection('sales').doc('offer_${offerId}_${itemId}');
 
     final item = <String, dynamic>{
       'source': 'offer',
@@ -1986,25 +1976,8 @@ class ChatService {
       );
 
       if (index < 0) {
-        // Do not restore an item from a previously settled order
-        // just because the seller opened the chat again.
-        final rawSettledOrders = data['settledOrders'];
-        final wasSettled =
-            rawSettledOrders is List &&
-            rawSettledOrders.whereType<Map>().any((order) {
-              final orderItems = order['items'];
-              return orderItems is List &&
-                  orderItems.whereType<Map>().any(
-                    (settledItem) =>
-                        settledItem['offerId'] == offerId &&
-                        settledItem['itemId'] == itemId,
-                  );
-            });
-
-        if (!wasSettled) {
-          items.add(item);
-          newlyAdded = true;
-        }
+        items.add(item);
+        newlyAdded = true;
       } else {
         // Keep settled items out of the active total when opening the chat.
         final previousStatus = items[index]['status'];
