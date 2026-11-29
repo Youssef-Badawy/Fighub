@@ -1344,7 +1344,7 @@ class ChatService {
         if (sourceData['sellerId'] != sellerId) {
           throw StateError('This product does not belong to the chat seller.');
         }
-        final ledgerExists = reservationSnapshot.exists;
+        final ledgerExists = reservationSnapshot!.exists;
         final orderExists = orderSnapshot.exists;
         if (ledgerExists != orderExists) {
           throw StateError('The reservation ledger and normalized order are inconsistent.');
