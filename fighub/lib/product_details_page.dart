@@ -183,66 +183,73 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
       _isUpdatingStatus = true;
     });
 
+    var reservationCommitted = false;
+    var chatCreated = false;
     try {
       await _productService.reserveProduct(productId);
+      reservationCommitted = true;
 
       final userId = FirebaseAuth.instance.currentUser?.uid;
-      widget.product.status = 'Reserved';
-      widget.product.reservedBy = userId;
+      if (userId == null || userId == widget.product.sellerId) {
+        throw StateError('تعذر التحقق من حساب المشتري.');
+      }
 
-      if (userId != null && widget.product.sellerId != userId) {
-        const retryableCodes = {
-          'aborted',
-          'deadline-exceeded',
-          'internal',
-          'resource-exhausted',
-          'unavailable',
-        };
+      const retryableCodes = {
+        'aborted',
+        'deadline-exceeded',
+        'internal',
+        'resource-exhausted',
+        'unavailable',
+      };
 
-        for (var attempt = 0; attempt < 3; attempt++) {
-          try {
-            await _chatService.addReservedProductToChat(
-              productId: productId,
-              productName: widget.product.name,
-              price: widget.product.price,
-              imagePaths: widget.product.imagePaths.isNotEmpty
-                  ? widget.product.imagePaths
-                  : (widget.product.imagePath == null ||
-                            widget.product.imagePath!.isEmpty
-                        ? <String>[]
-                        : <String>[widget.product.imagePath!]),
-              sellerId: widget.product.sellerId,
-            );
-            break;
-          } on FirebaseException catch (chatError, chatStackTrace) {
-            final shouldRetry =
-                retryableCodes.contains(chatError.code) && attempt < 2;
-            if (!shouldRetry) {
-              debugPrint('CREATE RESERVED PRODUCT CHAT ERROR: $chatError');
-              debugPrintStack(
-                label: 'CREATE RESERVED PRODUCT CHAT STACK TRACE',
-                stackTrace: chatStackTrace,
-              );
-              break;
-            }
+      for (var attempt = 0; attempt < 3; attempt++) {
+        try {
+          await _chatService.addReservedProductToChat(
+            productId: productId,
+            productName: widget.product.name,
+            price: widget.product.price,
+            imagePaths: widget.product.imagePaths.isNotEmpty
+                ? widget.product.imagePaths
+                : (widget.product.imagePath == null ||
+                          widget.product.imagePath!.isEmpty
+                      ? <String>[]
+                      : <String>[widget.product.imagePath!]),
+            sellerId: widget.product.sellerId,
+          );
+          chatCreated = true;
+          break;
+        } on FirebaseException catch (chatError, chatStackTrace) {
+          final shouldRetry =
+              retryableCodes.contains(chatError.code) && attempt < 2;
+          debugPrint('CREATE RESERVED PRODUCT CHAT ERROR: $chatError');
+          debugPrintStack(
+            label: 'CREATE RESERVED PRODUCT CHAT STACK TRACE',
+            stackTrace: chatStackTrace,
+          );
+          if (!shouldRetry) break;
 
-            await Future<void>.delayed(
-              Duration(milliseconds: 300 * (1 << attempt)),
-            );
-          } catch (chatError, chatStackTrace) {
-            debugPrint('CREATE RESERVED PRODUCT CHAT ERROR: $chatError');
-            debugPrintStack(
-              label: 'CREATE RESERVED PRODUCT CHAT STACK TRACE',
-              stackTrace: chatStackTrace,
-            );
-            break;
-          }
+          await Future<void>.delayed(
+            Duration(milliseconds: 300 * (1 << attempt)),
+          );
+        } catch (chatError, chatStackTrace) {
+          debugPrint('CREATE RESERVED PRODUCT CHAT ERROR: $chatError');
+          debugPrintStack(
+            label: 'CREATE RESERVED PRODUCT CHAT STACK TRACE',
+            stackTrace: chatStackTrace,
+          );
+          break;
         }
       }
 
-      if (!mounted) {
-        return;
+      if (!chatCreated) {
+        throw StateError(
+          'تم تسجيل الحجز لكن تعذرت مزامنة المحادثة. جارٍ التراجع عن الحجز.',
+        );
       }
+
+      widget.product.status = 'Reserved';
+      widget.product.reservedBy = userId;
+      if (!mounted) return;
 
       setState(() {
         _productStatus = 'Reserved';
@@ -267,9 +274,31 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
         stackTrace: stackTrace,
       );
 
-      if (!mounted) {
-        return;
+      if (reservationCommitted && !chatCreated) {
+        try {
+          // Compensate the two-step legacy flow. If the chat write actually
+          // committed but its acknowledgement was lost, this marks that
+          // projection Cancelled after releasing the source product.
+          await _productService.cancelReservation(productId);
+          try {
+            await _chatService.removeReservedProductFromChat(
+              productId: productId,
+              sellerId: widget.product.sellerId,
+            );
+          } catch (syncError, syncStackTrace) {
+            debugPrint('RESERVATION ROLLBACK CHAT SYNC ERROR: $syncError');
+            debugPrintStack(stackTrace: syncStackTrace);
+          }
+          widget.product.status = 'Available';
+          widget.product.reservedBy = null;
+          if (mounted) widget.onStatusChanged('Available');
+        } catch (rollbackError, rollbackStackTrace) {
+          debugPrint('RESERVATION ROLLBACK ERROR: $rollbackError');
+          debugPrintStack(stackTrace: rollbackStackTrace);
+        }
       }
+
+      if (!mounted) return;
 
       final localization = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
