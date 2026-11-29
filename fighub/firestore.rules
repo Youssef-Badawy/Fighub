@@ -1497,6 +1497,58 @@ service cloud.firestore {
                       && validOrderProjection();
 
         allow delete: if false;
+
+        match /events/{eventId} {
+          function orderAfter() {
+            return getAfter(
+              /databases/$(database)/documents/chats/$(chatId)/orders/$(orderId)
+            ).data;
+          }
+
+          allow read: if request.auth != null
+                      && request.auth.token.firebase.sign_in_provider != 'anonymous'
+                      && request.auth.uid in get(
+                        /databases/$(database)/documents/chats/$(chatId)
+                      ).data.participants;
+
+          allow create: if request.auth != null
+                        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+                        && request.resource.data.orderId == orderId
+                        && request.resource.data.source == 'offer'
+                        && request.resource.data.offerId == orderAfter().offerId
+                        && request.resource.data.itemId == orderAfter().itemId
+                        && request.resource.data.buyerId == orderAfter().buyerId
+                        && request.resource.data.sellerId == orderAfter().sellerId
+                        && request.resource.data.chatId == chatId
+                        && request.resource.data.status == orderAfter().status
+                        && request.resource.data.actorId == request.auth.uid
+                        && request.resource.data.occurredAt == request.time
+                        && request.auth.uid in getAfter(
+                          /databases/$(database)/documents/chats/$(chatId)
+                        ).data.participants
+                        && (
+                          (
+                            request.resource.data.type in ['reserved', 'rebooked', 'claimed']
+                            && request.resource.data.status == 'Reserved'
+                            && request.resource.data.actorRole == 'buyer'
+                            && request.auth.uid == orderAfter().buyerId
+                          )
+                          || (
+                            request.resource.data.type == 'cancelled'
+                            && request.resource.data.status == 'Cancelled'
+                            && request.resource.data.actorRole == 'buyer'
+                            && request.auth.uid == orderAfter().buyerId
+                          )
+                          || (
+                            request.resource.data.type == 'settled'
+                            && request.resource.data.status == 'Settled'
+                            && request.resource.data.actorRole == 'seller'
+                            && request.auth.uid == orderAfter().sellerId
+                          )
+                        );
+
+          allow update, delete: if false;
+        }
       }
 
       // Immutable ordinary-product sale record. A sale can only be created
