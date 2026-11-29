@@ -61,3 +61,11 @@ Do not re-enable this action until a server-authoritative media registry or
 complete reference-validation mechanism can prove that each requested asset
 is unattached. Product/offer deletion continues through the separate
 source-document ownership and soft-delete checks above.
+
+For product/offer cleanup, the Worker also parses each requested Cloudinary URL
+and requires its public ID to be under the authenticated seller's own
+`fighub/<uid>/` folder (or that same user's `fighub/catalog/<uid>/` folder).
+A URL merely copied into an owned Firestore listing is not sufficient proof of
+Cloudinary asset ownership. Legacy assets outside these account-scoped folders
+will be rejected for automatic deletion and need a separate safe migration or
+manual cleanup path.
