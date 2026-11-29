@@ -120,6 +120,42 @@ try {
       status: 'Available',
       reservedBy: null,
     });
+    await setDoc(doc(db, 'offers/sale-offer'), {
+      sellerId: 'not-admin',
+      title: 'Offer sale test',
+    });
+    await setDoc(doc(db, 'offers/sale-offer/items/sale-item'), {
+      name: 'Sale offer item',
+      price: '350',
+      status: 'Reserved',
+      reservedBy: 'customer-1',
+    });
+    await setDoc(doc(
+      db,
+      'offers/sale-offer/items/sale-item/reservations/customer-1',
+    ), {
+      userId: 'customer-1',
+      status: 'Active',
+    });
+    await setDoc(doc(db, 'chats/offers_customer-1_not-admin'), {
+      buyerId: 'customer-1',
+      sellerId: 'not-admin',
+      participants: ['customer-1', 'not-admin'],
+      chatType: 'offers',
+      offerItems: [{
+        source: 'offer',
+        offerId: 'sale-offer',
+        itemId: 'sale-item',
+        itemName: 'Sale offer item',
+        price: '350',
+        imagePaths: [],
+        reservedBy: 'customer-1',
+        status: 'Reserved',
+      }],
+      settlementBuyerConfirmed: false,
+      settlementSellerConfirmed: false,
+      settledOrders: [],
+    });
     await setDoc(doc(db, 'print_products/print-1'), {
       sellerId: 'not-admin',
       name: 'Test print',
