@@ -1401,19 +1401,19 @@ class ChatService {
         final ordinaryReservationRef = reservationRef;
         final ordinaryEventRef = eventRef;
         final ordinaryOrderRef = orderRef;
+        final ordinarySaleRef = saleRef;
         if (ordinaryProductRef == null ||
             ordinaryReservationRef == null ||
             ordinaryEventRef == null ||
             ordinaryOrderRef == null ||
+            ordinarySaleRef == null ||
             reservationSnapshot == null ||
             orderSnapshot == null ||
-            saleRef == null ||
             saleSnapshot == null) {
           throw StateError('Ordinary product settlement references are incomplete.');
         }
         if (saleSnapshot.exists) {
           throw StateError('A sale record already exists for this product reservation.');
-        }
         }
         transaction.update(ordinaryProductRef, {
           'status': 'Sold',
@@ -1455,7 +1455,7 @@ class ChatService {
           if (!orderSnapshot.exists) 'createdAt': now,
           'updatedAt': now,
         }, SetOptions(merge: true));
-        transaction.set(saleRef, {
+        transaction.set(ordinarySaleRef, {
           'saleId': 'product_$productId',
           'source': 'product',
           'productId': productId,
