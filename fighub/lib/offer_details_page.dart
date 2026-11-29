@@ -361,6 +361,7 @@ class OfferDetailsPage extends StatelessWidget {
                                       );
 
                                       if (confirmed != true) return;
+                                      if (!await requireRegisteredAccount(context)) return;
 
                                       try {
                                         await OfferService()
@@ -467,6 +468,7 @@ class OfferDetailsPage extends StatelessWidget {
                                         ),
                                       );
                                       if (confirmed != true) return;
+                                      if (!await requireRegisteredAccount(context)) return;
                                       try {
                                         await OfferService().cancelReservation(
                                           offerId: offerId,
