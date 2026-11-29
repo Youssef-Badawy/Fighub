@@ -107,7 +107,15 @@ class OfferService {
 
     final itemsSnapshot =
         await offerReference.collection('items').get();
-    final itemAssets = itemsSnapshot.docs.map((document) {
+    // Sold items are copied into settledOrders in buyer/seller chats.
+    // Keep their Cloudinary images so historical sales remain viewable after
+    // the parent offer is removed.
+    final itemAssets = itemsSnapshot.docs
+        .where((document) {
+          final status = document.data()['status'];
+          return status != 'Sold' && status != 'Settled';
+        })
+        .map((document) {
       final data = document.data();
       final rawImages = data['imagePaths'];
       final urls = rawImages is List
