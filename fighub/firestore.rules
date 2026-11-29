@@ -989,7 +989,8 @@ service cloud.firestore {
                  'price': order.price,
                  'imagePaths': order.imagePaths,
                  'reservedBy': request.auth.uid,
-                 'status': 'Reserved'
+                 'status': 'Reserved',
+                 'orderId': 'product_' + orderId
                }]);
       }
 
