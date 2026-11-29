@@ -1363,6 +1363,16 @@ service cloud.firestore {
             /databases/$(database)/documents/offers/$(request.resource.data.offerId)/items/$(request.resource.data.itemId)/reservations/$(request.resource.data.buyerId)
           ).data;
         }
+        function offerSaleAfter() {
+          return getAfter(
+            /databases/$(database)/documents/chats/$(chatId)/sales/$(orderId)
+          ).data;
+        }
+        function offerSaleExistsAfter() {
+          return existsAfter(
+            /databases/$(database)/documents/chats/$(chatId)/sales/$(orderId)
+          );
+        }
         function validProductOrderProjection() {
           return request.resource.data.orderId == orderId
                  && request.resource.data.source == 'product'
@@ -1405,6 +1415,12 @@ service cloud.firestore {
                  && offerAfter().sellerId == request.resource.data.sellerId
                  && offerItemAfter().name == request.resource.data.itemName
                  && offerItemAfter().price == request.resource.data.price
+                 && offerItemAfter().get('imagePaths', [])
+                    == request.resource.data.imagePaths
+                 && offerReservationAfter().offerId
+                    == request.resource.data.offerId
+                 && offerReservationAfter().itemId
+                    == request.resource.data.itemId
                  && offerItemAfter().status
                     == (request.resource.data.status == 'Reserved' ? 'Reserved' :
                         request.resource.data.status == 'Cancelled' ? 'Available' : 'Sold')
@@ -1426,7 +1442,23 @@ service cloud.firestore {
                      offerItemAfter().soldTo == request.resource.data.buyerId
                      && offerItemAfter().soldAt == request.time
                      && offerReservationAfter().settledAt == request.time
+                     && offerSaleExistsAfter()
+                     && offerSaleAfter().saleId == orderId
+                     && offerSaleAfter().source == 'offer'
+                     && offerSaleAfter().offerId == request.resource.data.offerId
+                     && offerSaleAfter().itemId == request.resource.data.itemId
+                     && offerSaleAfter().buyerId == request.resource.data.buyerId
+                     && offerSaleAfter().sellerId == request.resource.data.sellerId
+                     && offerSaleAfter().chatId == chatId
+                     && offerSaleAfter().itemName == request.resource.data.itemName
+                     && offerSaleAfter().price == request.resource.data.price
+                     && offerSaleAfter().imagePaths == request.resource.data.imagePaths
+                     && offerSaleAfter().status == 'Settled'
                    )
+                 )
+                 && (
+                   request.resource.data.status == 'Settled'
+                   || !offerSaleExistsAfter()
                  );
         }
         function validOrderProjection() {
@@ -1559,6 +1591,8 @@ service cloud.firestore {
                           && saleOfferItemAfter().soldAt == request.time
                           && saleOfferItemAfter().name == request.resource.data.itemName
                           && saleOfferItemAfter().price == request.resource.data.price
+                          && saleOfferItemAfter().get('imagePaths', [])
+                             == request.resource.data.imagePaths
                           && saleOfferReservationAfter().status == 'Settled'
                           && saleOfferReservationAfter().userId == request.resource.data.buyerId
                           && saleOfferReservationAfter().settledAt == request.time
