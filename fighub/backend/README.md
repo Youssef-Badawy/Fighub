@@ -31,9 +31,12 @@ to be configured as Worker secrets before signed uploads can succeed.
 ## Ordered production deployment and APK build
 
 The manual GitHub Actions workflow
-`.github/workflows/fighub-deploy-build.yml` deploys Firestore rules first,
-then the tracked Worker, verifies `/health`, and only then builds the Android
-debug APK. It does not run automatically on pushes or pull requests.
+`.github/workflows/fighub-deploy-build.yml` is also present on the default
+branch so it can be dispatched from GitHub Actions. Select
+`fix/prebuild-stability-audit` as the workflow branch to deploy the audited
+source. It deploys Firestore rules first, then the tracked Worker, verifies
+`/health`, and only then builds the Android debug APK. It does not run
+automatically on pushes or pull requests.
 
 Configure these repository Actions secrets before running it:
 
