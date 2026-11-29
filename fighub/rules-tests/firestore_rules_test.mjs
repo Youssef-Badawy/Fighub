@@ -106,6 +106,10 @@ try {
     await setDoc(doc(db, 'print_products/print-1'), {
       sellerId: 'not-admin',
       name: 'Test print',
+      price: '200',
+      category: 'تيشيرتات',
+      description: '',
+      imageUrl: '',
       stockQuantity: 5,
       active: true,
     });
@@ -186,6 +190,56 @@ try {
     }),
   );
 
+  // Stock decrement must reject a buyer-supplied price that differs from the catalog.
+  const forgedPrintPurchaseBatch = writeBatch(registeredCustomer);
+  forgedPrintPurchaseBatch.update(doc(registeredCustomer, 'print_products/print-1'), {
+    stockQuantity: 4,
+    lastOrderId: 'forged-print-order',
+    updatedAt: new Date(),
+  });
+  forgedPrintPurchaseBatch.set(doc(registeredCustomer, 'products/forged-print-order'), {
+    productType: 'print_order',
+    sourcePrintProductId: 'print-1',
+    chatId: 'printing_customer-1_not-admin',
+    sellerId: 'not-admin',
+    buyerId: 'customer-1',
+    reservedBy: 'customer-1',
+    status: 'Reserved',
+    name: 'Test print',
+    price: '1',
+    category: 'تيشيرتات',
+    condition: 'New',
+    description: '',
+    paymentMethod: 'Cash on Delivery',
+    imagePath: '',
+    imagePaths: [],
+  });
+  forgedPrintPurchaseBatch.set(doc(
+    registeredCustomer,
+    'chats/printing_customer-1_not-admin',
+  ), {
+    productId: 'combined_printing_customer-1_not-admin',
+    productName: 'حساب مشتريات الطباعة',
+    chatType: 'printing',
+    buyerId: 'customer-1',
+    sellerId: 'not-admin',
+    participants: ['customer-1', 'not-admin'],
+    offerItems: [{
+      source: 'product',
+      productId: 'forged-print-order',
+      itemId: 'forged-print-order',
+      itemName: 'Test print',
+      price: '1',
+      imagePaths: [],
+      reservedBy: 'customer-1',
+      status: 'Reserved',
+    }],
+    settlementBuyerConfirmed: false,
+    settlementSellerConfirmed: false,
+    settledOrders: [],
+  });
+  await assertFails(forgedPrintPurchaseBatch.commit());
+
   const printPurchaseBatch = writeBatch(registeredCustomer);
   printPurchaseBatch.update(doc(registeredCustomer, 'print_products/print-1'), {
     stockQuantity: 4,
@@ -200,8 +254,13 @@ try {
     buyerId: 'customer-1',
     reservedBy: 'customer-1',
     status: 'Reserved',
-    name: 'Test print order',
+    name: 'Test print',
     price: '200',
+    category: 'تيشيرتات',
+    condition: 'New',
+    description: '',
+    paymentMethod: 'Cash on Delivery',
+    imagePath: '',
     imagePaths: [],
   });
   printPurchaseBatch.set(doc(
@@ -218,7 +277,7 @@ try {
       source: 'product',
       productId: 'print-order-1',
       itemId: 'print-order-1',
-      itemName: 'Test print order',
+      itemName: 'Test print',
       price: '200',
       imagePaths: [],
       reservedBy: 'customer-1',
