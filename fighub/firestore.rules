@@ -796,11 +796,25 @@ service cloud.firestore {
         let chat = getAfter(
           /databases/$(database)/documents/chats/$(chatId)
         ).data;
+        let sourceImage = resource.data.get('imageUrl', '');
+        let expectedImages = sourceImage is string && sourceImage != ''
+          ? [sourceImage]
+          : [];
         return order.productType == 'print_order'
                && order.sourcePrintProductId == printProductId
                && order.buyerId == request.auth.uid
+               && order.reservedBy == request.auth.uid
+               && order.status == 'Reserved'
                && order.sellerId == resource.data.sellerId
                && order.chatId == chatId
+               && order.name == resource.data.name
+               && order.price == resource.data.price
+               && order.category == resource.data.get('category', '')
+               && order.description == resource.data.get('description', '')
+               && order.imagePath == sourceImage
+               && order.imagePaths == expectedImages
+               && order.paymentMethod == 'Cash on Delivery'
+               && order.condition == 'New'
                && chat.chatType == 'printing'
                && chat.buyerId == request.auth.uid
                && chat.sellerId == resource.data.sellerId
