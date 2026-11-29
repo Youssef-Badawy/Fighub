@@ -1441,18 +1441,6 @@ class ChatService {
       selected['soldAt'] = Timestamp.now();
       items[index] = selected;
 
-      final rawHistory = chat['settledOrders'];
-      final history = rawHistory is List
-          ? List<dynamic>.from(rawHistory)
-          : <dynamic>[];
-
-      history.add({
-        'items': [selected],
-        'settledAt': FieldValue.serverTimestamp(),
-        'buyerId': buyerId,
-        'sellerId': sellerId,
-      });
-
       if (itemSource == 'offer') {
         final now = FieldValue.serverTimestamp();
         transaction.update(offerItemRef, {
@@ -1580,7 +1568,6 @@ class ChatService {
 
       transaction.update(chatRef, {
         'offerItems': items,
-        'settledOrders': history,
         'settlementBuyerConfirmed': false,
         'settlementSellerConfirmed': false,
         'updatedAt': FieldValue.serverTimestamp(),
@@ -1773,18 +1760,6 @@ class ChatService {
         item['soldAt'] = Timestamp.now();
       }
 
-      final historyRaw = data['settledOrders'];
-      final history = historyRaw is List
-          ? List<dynamic>.from(historyRaw)
-          : <dynamic>[];
-      history.add({
-        'items': activeItems.map((item) => Map<String, dynamic>.from(item)).toList(),
-        'settledAt': Timestamp.now(),
-        'buyerId': buyerId,
-        'sellerId': sellerId,
-        'chatType': chatType,
-      });
-
       for (var i = 0; i < activeItems.length; i++) {
         final now = FieldValue.serverTimestamp();
         transaction.update(sourceRefs[i], {
@@ -1911,7 +1886,6 @@ class ChatService {
       }
 
       transaction.update(chatRef, {
-        'settledOrders': history,
         'offerItems': items,
         'settlementBuyerConfirmed': false,
         'settlementSellerConfirmed': false,
