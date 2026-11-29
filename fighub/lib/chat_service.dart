@@ -974,6 +974,21 @@ class ChatService {
     });
   }
 
+  Future<void> notifyOfferReservation({
+    required String sellerId,
+    required String offerId,
+    required String itemName,
+    required String chatId,
+  }) async {
+    await _notifySafely(
+      userId: sellerId,
+      title: 'حجز قطعة جديدة',
+      message: 'تم حجز $itemName من العرض.',
+      productId: 'offer_$offerId',
+      chatId: chatId,
+    );
+  }
+
   Future<String> addReservedOfferItemToChat({
     required String offerId,
     required String itemId,
