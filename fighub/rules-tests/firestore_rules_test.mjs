@@ -264,6 +264,92 @@ try {
   });
   await assertSucceeds(ledgerCancel.commit());
 
+  // A cancelled reservation can be rebooked by the buyer, then settled only
+  // by the seller while product, ledger, order, event, and chat stay atomic.
+  const ledgerRebook = writeBatch(registeredCustomer);
+  ledgerRebook.update(ledgerProductRef, {
+    status: 'Reserved',
+    reservedBy: 'customer-1',
+    reservedAt: serverTimestamp(),
+  });
+  ledgerRebook.update(ledgerChatRef, {
+    offerItems: [ledgerItem],
+    updatedAt: serverTimestamp(),
+  });
+  ledgerRebook.update(ledgerReservationRef, {
+    status: 'Active',
+    updatedAt: serverTimestamp(),
+  });
+  ledgerRebook.update(ledgerOrderRef, {
+    status: 'Reserved',
+    updatedAt: serverTimestamp(),
+  });
+  ledgerRebook.set(doc(
+    registeredCustomer,
+    'products/ledger-product/reservations/customer-1/events/rebook-event',
+  ), {
+    type: 'reserved',
+    status: 'Active',
+    productId: 'ledger-product',
+    buyerId: 'customer-1',
+    sellerId: 'not-admin',
+    actorId: 'customer-1',
+    actorRole: 'buyer',
+    occurredAt: serverTimestamp(),
+  });
+  await assertSucceeds(ledgerRebook.commit());
+
+  const ledgerSeller = env.authenticatedContext('not-admin', {
+    firebase: { sign_in_provider: 'password' },
+  }).firestore();
+  const ledgerSettle = writeBatch(ledgerSeller);
+  ledgerSettle.update(doc(ledgerSeller, 'products/ledger-product'), {
+    status: 'Sold',
+    soldTo: 'customer-1',
+    soldAt: serverTimestamp(),
+  });
+  ledgerSettle.update(doc(
+    ledgerSeller,
+    'products/ledger-product/reservations/customer-1',
+  ), {
+    status: 'Settled',
+    updatedAt: serverTimestamp(),
+  });
+  ledgerSettle.update(doc(
+    ledgerSeller,
+    'chats/products_customer-1_not-admin/orders/product_ledger-product',
+  ), {
+    status: 'Settled',
+    updatedAt: serverTimestamp(),
+  });
+  ledgerSettle.update(doc(
+    ledgerSeller,
+    'chats/products_customer-1_not-admin',
+  ), {
+    offerItems: [{ ...ledgerItem, status: 'Settled', soldTo: 'customer-1' }],
+    settledOrders: [{
+      items: [{ ...ledgerItem, status: 'Settled', soldTo: 'customer-1' }],
+      buyerId: 'customer-1',
+      sellerId: 'not-admin',
+      chatType: 'ordinary',
+    }],
+    updatedAt: serverTimestamp(),
+  });
+  ledgerSettle.set(doc(
+    ledgerSeller,
+    'products/ledger-product/reservations/customer-1/events/settle-event',
+  ), {
+    type: 'settled',
+    status: 'Settled',
+    productId: 'ledger-product',
+    buyerId: 'customer-1',
+    sellerId: 'not-admin',
+    actorId: 'not-admin',
+    actorRole: 'seller',
+    occurredAt: serverTimestamp(),
+  });
+  await assertSucceeds(ledgerSettle.commit());
+
   // Only the designated admin may publish or modify the official catalog marker.
   await assertFails(
     setDoc(doc(registeredCustomer, 'print_businesses/customer-official'), {
