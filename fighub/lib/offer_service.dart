@@ -893,8 +893,14 @@ class OfferService {
       final chatId = 'offers_${uid}_${sellerId}';
       final chatReference = _firestore.collection('chats').doc(chatId);
       final chatSnapshot = await transaction.get(chatReference);
+      final orderId = 'offer_${offerId}_${itemId}';
+      final orderReference = chatReference.collection('orders').doc(orderId);
+      final orderSnapshot = await transaction.get(orderReference);
       List<Map<String, dynamic>>? updatedChatItems;
 
+      if (!chatSnapshot.exists) {
+        throw StateError('The active offer purchase chat is missing.');
+      }
       if (chatSnapshot.exists) {
         final chatData = chatSnapshot.data() ?? {};
         final participants = chatData['participants'];
@@ -921,6 +927,18 @@ class OfferService {
         if (matchingIndex < 0) {
           throw StateError('The active offer is missing from its purchase chat.');
         }
+        if (orderSnapshot.exists) {
+          final orderData = orderSnapshot.data() ?? {};
+          if (orderData['source'] != 'offer' ||
+              orderData['offerId'] != offerId ||
+              orderData['itemId'] != itemId ||
+              orderData['buyerId'] != uid ||
+              orderData['sellerId'] != sellerId ||
+              orderData['chatId'] != chatId ||
+              orderData['status'] != 'Reserved') {
+            throw StateError('The normalized offer order is inconsistent.');
+          }
+        }
         chatItems[matchingIndex]['status'] = 'Cancelled';
         updatedChatItems = chatItems;
       }
@@ -944,6 +962,32 @@ class OfferService {
         'actorId': uid,
         'occurredAt': FieldValue.serverTimestamp(),
       });
+      final orderUpdate = <String, dynamic>{
+        'status': 'Cancelled',
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (orderSnapshot.exists) {
+        transaction.update(orderReference, orderUpdate);
+      } else {
+        final imagesRaw = itemData['imagePaths'];
+        transaction.set(orderReference, {
+          'orderId': orderId,
+          'source': 'offer',
+          'offerId': offerId,
+          'itemId': itemId,
+          'buyerId': uid,
+          'sellerId': sellerId,
+          'chatId': chatId,
+          'itemName': itemData['name']?.toString() ?? '',
+          'price': itemData['price']?.toString() ?? '0',
+          'imagePaths': imagesRaw is List
+              ? imagesRaw.whereType<String>().toList()
+              : <String>[],
+          'status': 'Cancelled',
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
       if (updatedChatItems != null) {
         transaction.update(chatReference, {
           'offerItems': updatedChatItems,
