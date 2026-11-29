@@ -512,6 +512,70 @@ try {
     ),
   );
 
+  // A waiting buyer can leave the queue without changing the current buyer's
+  // reservation, and the cancellation event is committed atomically.
+  const waitingCustomer = env.authenticatedContext('customer-2', {
+    firebase: { sign_in_provider: 'password' },
+  }).firestore();
+  const waitlistBatch = writeBatch(waitingCustomer);
+  waitlistBatch.update(
+    doc(waitingCustomer, 'offers/offer-1/items/item-1'),
+    { waitingUsers: ['customer-2'] },
+  );
+  waitlistBatch.set(
+    doc(waitingCustomer, 'offers/offer-1/items/item-1/reservations/customer-2'),
+    {
+      userId: 'customer-2',
+      offerId: 'offer-1',
+      itemId: 'item-1',
+      status: 'Waiting',
+      createdAt: serverTimestamp(),
+      cancelledAt: null,
+    },
+  );
+  waitlistBatch.set(
+    doc(waitingCustomer, 'offers/offer-1/items/item-1/reservations/customer-2/events/wait-event'),
+    {
+      type: 'waitlisted',
+      status: 'Waiting',
+      offerId: 'offer-1',
+      itemId: 'item-1',
+      userId: 'customer-2',
+      actorId: 'customer-2',
+      occurredAt: serverTimestamp(),
+    },
+  );
+  await assertSucceeds(waitlistBatch.commit());
+
+  const leaveWaitlistBatch = writeBatch(waitingCustomer);
+  leaveWaitlistBatch.update(
+    doc(waitingCustomer, 'offers/offer-1/items/item-1'),
+    { waitingUsers: [] },
+  );
+  leaveWaitlistBatch.update(
+    doc(waitingCustomer, 'offers/offer-1/items/item-1/reservations/customer-2'),
+    { status: 'Cancelled', cancelledAt: serverTimestamp() },
+  );
+  leaveWaitlistBatch.set(
+    doc(waitingCustomer, 'offers/offer-1/items/item-1/reservations/customer-2/events/leave-event'),
+    {
+      type: 'waitlist_cancelled',
+      status: 'Cancelled',
+      offerId: 'offer-1',
+      itemId: 'item-1',
+      userId: 'customer-2',
+      actorId: 'customer-2',
+      occurredAt: serverTimestamp(),
+    },
+  );
+  await assertSucceeds(leaveWaitlistBatch.commit());
+  await assertFails(
+    updateDoc(
+      doc(waitingCustomer, 'offers/offer-1/items/item-1/reservations/customer-2/events/leave-event'),
+      { type: 'forged' },
+    ),
+  );
+
   // A customer cannot decrement company stock without creating the
   // corresponding order and updating the buyer/seller printing chat.
   await assertFails(
