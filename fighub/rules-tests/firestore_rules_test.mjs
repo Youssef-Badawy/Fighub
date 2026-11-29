@@ -1066,6 +1066,12 @@ try {
     },
   );
   await assertSucceeds(sellerCancelBatch.commit());
+  await assertFails(
+    updateDoc(
+      doc(registeredOfferSeller, 'offers/other-seller-offer/items/item-1'),
+      { status: 'Available', reservedBy: null, reservedAt: null },
+    ),
+  );
 
   // A customer cannot decrement company stock without creating the
   // corresponding order and updating the buyer/seller printing chat.
