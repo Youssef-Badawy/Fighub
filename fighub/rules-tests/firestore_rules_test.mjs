@@ -535,7 +535,41 @@ try {
       occurredAt: serverTimestamp(),
     },
   );
+  offerReserveBatch.update(
+    doc(registeredCustomer, 'chats/offers_customer-1_not-admin'),
+    {
+      offerItems: [
+        {
+          source: 'offer',
+          offerId: 'sale-offer',
+          itemId: 'sale-item',
+          itemName: 'Sale offer item',
+          price: '350',
+          imagePaths: [],
+          reservedBy: 'customer-1',
+          status: 'Reserved',
+        },
+        {
+          source: 'offer',
+          offerId: 'offer-1',
+          itemId: 'item-1',
+          itemName: 'Test offer item',
+          price: '100',
+          imagePaths: [],
+          reservedBy: 'customer-1',
+          status: 'Reserved',
+        },
+      ],
+      settlementBuyerConfirmed: false,
+      settlementSellerConfirmed: false,
+      updatedAt: serverTimestamp(),
+      lastMessage: 'تم حجز Test offer item',
+    },
+  );
   await assertSucceeds(offerReserveBatch.commit());
+  await assertSucceeds(
+    getDoc(doc(registeredCustomer, 'chats/offers_customer-1_not-admin')),
+  );
   await assertFails(
     updateDoc(
       doc(registeredCustomer, 'offers/offer-1/items/item-1/reservations/customer-1/events/reserve-event'),
