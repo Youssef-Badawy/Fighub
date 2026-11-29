@@ -649,27 +649,30 @@ try {
   // Claiming the first waitlisted buyer must atomically reserve the source
   // item, activate the existing reservation, append its event, and create the
   // directional offers chat.
-  await setDoc(
-    doc(adminDb, 'offers/offer-1/items/claim-item'),
-    {
-      name: 'Waitlisted offer item',
-      price: '275',
-      status: 'Available',
-      reservedBy: null,
-      waitingUsers: ['customer-2'],
-    },
-  );
-  await setDoc(
-    doc(adminDb, 'offers/offer-1/items/claim-item/reservations/customer-2'),
-    {
-      userId: 'customer-2',
-      offerId: 'offer-1',
-      itemId: 'claim-item',
-      status: 'Waiting',
-      createdAt: new Date(),
-      cancelledAt: null,
-    },
-  );
+  await env.withSecurityRulesDisabled(async (context) => {
+    const fixtureDb = context.firestore();
+    await setDoc(
+      doc(fixtureDb, 'offers/offer-1/items/claim-item'),
+      {
+        name: 'Waitlisted offer item',
+        price: '275',
+        status: 'Available',
+        reservedBy: null,
+        waitingUsers: ['customer-2'],
+      },
+    );
+    await setDoc(
+      doc(fixtureDb, 'offers/offer-1/items/claim-item/reservations/customer-2'),
+      {
+        userId: 'customer-2',
+        offerId: 'offer-1',
+        itemId: 'claim-item',
+        status: 'Waiting',
+        createdAt: new Date(),
+        cancelledAt: null,
+      },
+    );
+  });
   const claimCustomer = env.authenticatedContext('customer-2', {
     firebase: { sign_in_provider: 'password' },
   }).firestore();
