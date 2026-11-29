@@ -364,7 +364,7 @@ class ChatService {
         throw StateError('A settled reservation cannot be rebooked.');
       }
       if (orderSnapshot.exists &&
-          orderSnapshot.data()?['status'] == 'Settled') {
+          ordinaryOrderSnapshot.data()?['status'] == 'Settled') {
         throw StateError('A completed order cannot be rebooked.');
       }
 
@@ -485,7 +485,7 @@ class ChatService {
           'price': sourcePrice,
           'imagePaths': images,
           'status': 'Reserved',
-          if (!orderSnapshot.exists) 'createdAt': now,
+          if (!ordinaryOrderSnapshot.exists) 'createdAt': now,
           'updatedAt': now,
         }, SetOptions(merge: true));
       }
@@ -1292,6 +1292,9 @@ class ChatService {
       DocumentReference<Map<String, dynamic>>? saleRef;
       DocumentSnapshot<Map<String, dynamic>>? orderSnapshot;
       DocumentSnapshot<Map<String, dynamic>>? saleSnapshot;
+      late DocumentSnapshot<Map<String, dynamic>> ordinaryReservationSnapshot;
+      late DocumentSnapshot<Map<String, dynamic>> ordinaryOrderSnapshot;
+      late DocumentSnapshot<Map<String, dynamic>> ordinarySaleSnapshot;
 
       if (itemSource == 'offer') {
         final offerId = selected['offerId'] as String? ?? '';
@@ -1317,6 +1320,9 @@ class ChatService {
         reservationSnapshot = await transaction.get(reservationRef);
         orderSnapshot = await transaction.get(orderRef);
         saleSnapshot = await transaction.get(saleRef);
+        ordinaryReservationSnapshot = reservationSnapshot;
+        ordinaryOrderSnapshot = orderSnapshot;
+        ordinarySaleSnapshot = saleSnapshot;
         eventRef = reservationRef.collection('events').doc();
       } else {
         throw StateError('Unsupported reserved item type.');
@@ -1348,16 +1354,16 @@ class ChatService {
         if (sourceData['sellerId'] != sellerId) {
           throw StateError('This product does not belong to the chat seller.');
         }
-        final ledgerExists = reservationSnapshot.exists;
-        final orderExists = orderSnapshot.exists;
+        final ledgerExists = ordinaryReservationSnapshot.exists;
+        final orderExists = ordinaryOrderSnapshot.exists;
         if (ledgerExists != orderExists) {
           throw StateError('The reservation ledger and normalized order are inconsistent.');
         }
         if (ledgerExists &&
-            (reservationSnapshot.data()?['status'] != 'Active' ||
-                reservationSnapshot.data()?['buyerId'] != buyerId ||
-                reservationSnapshot.data()?['sellerId'] != sellerId ||
-                reservationSnapshot.data()?['productId'] !=
+            (ordinaryReservationSnapshot.data()?['status'] != 'Active' ||
+                ordinaryReservationSnapshot.data()?['buyerId'] != buyerId ||
+                ordinaryReservationSnapshot.data()?['sellerId'] != sellerId ||
+                ordinaryReservationSnapshot.data()?['productId'] !=
                     (selected['productId'] as String? ?? itemId) ||
                 orderSnapshot.data()?['status'] != 'Reserved')) {
           throw StateError('The ordinary reservation is no longer active.');
@@ -1412,11 +1418,10 @@ class ChatService {
             ordinaryReservationRef == null ||
             ordinaryEventRef == null ||
             ordinaryOrderRef == null ||
-            ordinarySaleRef == null ||
-            saleSnapshot == null) {
+            ordinarySaleRef == null) {
           throw StateError('Ordinary product settlement references are incomplete.');
         }
-        if (saleSnapshot.exists) {
+        if (ordinarySaleSnapshot.exists) {
           throw StateError('A sale record already exists for this product reservation.');
         }
         transaction.update(ordinaryProductRef, {
@@ -1424,7 +1429,7 @@ class ChatService {
           'soldTo': buyerId,
           'soldAt': now,
         });
-        final ledgerExists = reservationSnapshot.exists;
+        final ledgerExists = ordinaryReservationSnapshot.exists;
         final productId = selected['productId'] as String? ?? itemId;
         transaction.set(ordinaryReservationRef, {
           'productId': productId,
