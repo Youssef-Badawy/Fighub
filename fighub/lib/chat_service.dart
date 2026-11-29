@@ -1289,7 +1289,9 @@ class ChatService {
       DocumentSnapshot<Map<String, dynamic>>? reservationSnapshot;
       DocumentReference<Map<String, dynamic>>? orderRef;
       DocumentReference<Map<String, dynamic>>? eventRef;
+      DocumentReference<Map<String, dynamic>>? saleRef;
       DocumentSnapshot<Map<String, dynamic>>? orderSnapshot;
+      DocumentSnapshot<Map<String, dynamic>>? saleSnapshot;
 
       if (itemSource == 'offer') {
         final offerId = selected['offerId'] as String? ?? '';
@@ -1311,8 +1313,10 @@ class ChatService {
         sourceSnapshot = await transaction.get(productRef);
         reservationRef = productRef.collection('reservations').doc(buyerId);
         orderRef = chatRef.collection('orders').doc('product_$productId');
+        saleRef = chatRef.collection('sales').doc('product_$productId');
         reservationSnapshot = await transaction.get(reservationRef);
         orderSnapshot = await transaction.get(orderRef);
+        saleSnapshot = await transaction.get(saleRef);
         eventRef = reservationRef.collection('events').doc();
       } else {
         throw StateError('Unsupported reserved item type.');
@@ -1402,8 +1406,14 @@ class ChatService {
             ordinaryEventRef == null ||
             ordinaryOrderRef == null ||
             reservationSnapshot == null ||
-            orderSnapshot == null) {
+            orderSnapshot == null ||
+            saleRef == null ||
+            saleSnapshot == null) {
           throw StateError('Ordinary product settlement references are incomplete.');
+        }
+        if (saleSnapshot.exists) {
+          throw StateError('A sale record already exists for this product reservation.');
+        }
         }
         transaction.update(ordinaryProductRef, {
           'status': 'Sold',
@@ -1445,6 +1455,21 @@ class ChatService {
           if (!orderSnapshot.exists) 'createdAt': now,
           'updatedAt': now,
         }, SetOptions(merge: true));
+        transaction.set(saleRef, {
+          'saleId': 'product_$productId',
+          'source': 'product',
+          'productId': productId,
+          'orderId': 'product_$productId',
+          'buyerId': buyerId,
+          'sellerId': sellerId,
+          'chatId': chatId,
+          'itemName': selected['itemName'],
+          'price': selected['price'],
+          'imagePaths': selected['imagePaths'] ?? <String>[],
+          'status': 'Settled',
+          'soldAt': now,
+          'createdAt': now,
+        });
       }
 
       transaction.update(chatRef, {
