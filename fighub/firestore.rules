@@ -181,7 +181,7 @@ service cloud.firestore {
                  && request.resource.data.sellerId is string
                  && request.resource.data.chatId is string
                  && request.resource.data.chatId
-                    == 'ordinary_' + buyerId + '_' + request.resource.data.sellerId
+                    == 'products_' + buyerId + '_' + request.resource.data.sellerId
                  && productAfter().sellerId == request.resource.data.sellerId
                  && productAfter().reservedBy
                     == (request.resource.data.status == 'Active' ? buyerId : null)
@@ -197,7 +197,8 @@ service cloud.firestore {
                  && orderAfter().productId == productId
                  && orderAfter().buyerId == buyerId
                  && orderAfter().sellerId == request.resource.data.sellerId
-                 && orderAfter().status == request.resource.data.status;
+                 && orderAfter().status
+                    == (request.resource.data.status == 'Active' ? 'Reserved' : 'Cancelled');
         }
 
         allow read: if request.auth != null
@@ -1158,8 +1159,6 @@ service cloud.firestore {
           return request.resource.data.orderId == orderId
                  && request.resource.data.source == 'product'
                  && request.resource.data.productId is string
-                 && request.resource.data.buyerId == resource.data.get('buyerId', request.resource.data.buyerId)
-                 && request.resource.data.sellerId == resource.data.get('sellerId', request.resource.data.sellerId)
                  && request.resource.data.chatId == chatId
                  && request.resource.data.buyerId == getAfter(
                    /databases/$(database)/documents/chats/$(chatId)
@@ -1171,7 +1170,8 @@ service cloud.firestore {
                  && reservationAfter().buyerId == request.resource.data.buyerId
                  && reservationAfter().sellerId == request.resource.data.sellerId
                  && reservationAfter().chatId == chatId
-                 && reservationAfter().status == request.resource.data.status
+                 && reservationAfter().status
+                    == (request.resource.data.status == 'Reserved' ? 'Active' : 'Cancelled')
                  && sourceProductAfter().status
                     == (request.resource.data.status == 'Active' ? 'Reserved' :
                         request.resource.data.status == 'Reserved' ? 'Reserved' : 'Available')
@@ -1191,7 +1191,7 @@ service cloud.firestore {
                       && request.auth.uid in get(
                         /databases/$(database)/documents/chats/$(chatId)
                       ).data.participants
-                      && request.resource.data.status == 'Reserved'
+                      && request.resource.data.status in ['Reserved', 'Cancelled']
                       && validOrderProjection();
 
         allow update: if request.auth != null
