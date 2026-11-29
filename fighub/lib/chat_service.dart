@@ -504,6 +504,90 @@ class ChatService {
     );
   }
 
+  /// Cancels the current buyer's ordinary-product reservation together with
+  /// its chat projection. Neither side is changed unless both records match.
+  Future<void> cancelReservedProductByBuyer({
+    required String productId,
+    required String sellerId,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null || user.isAnonymous) {
+      throw StateError('A registered buyer account is required.');
+    }
+    if (productId.isEmpty || sellerId.isEmpty || sellerId == user.uid) {
+      throw ArgumentError('A valid product and seller are required.');
+    }
+
+    final productRef = _firestore.collection('products').doc(productId);
+    final chatId = _resolveTypedChatId(
+      buyerId: user.uid,
+      sellerId: sellerId,
+      chatType: 'ordinary',
+    );
+    final chatRef = _firestore.collection('chats').doc(chatId);
+
+    await _firestore.runTransaction((transaction) async {
+      final productSnapshot = await transaction.get(productRef);
+      final chatSnapshot = await transaction.get(chatRef);
+      if (!productSnapshot.exists || !chatSnapshot.exists) {
+        throw StateError('The active reservation or its purchase chat is missing.');
+      }
+
+      final product = productSnapshot.data()!;
+      if (product['sellerId'] != sellerId ||
+          product['status'] != 'Reserved' ||
+          product['reservedBy'] != user.uid ||
+          product['isDeleted'] == true) {
+        throw StateError('You do not own an active reservation for this product.');
+      }
+
+      final chat = chatSnapshot.data()!;
+      if (chat['buyerId'] != user.uid || chat['sellerId'] != sellerId) {
+        throw StateError('Chat participants do not match this reservation.');
+      }
+      final rawItems = chat['offerItems'];
+      final items = rawItems is List
+          ? rawItems.whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item)).toList()
+          : <Map<String, dynamic>>[];
+      final activeItemIndex = items.indexWhere(
+        (item) =>
+            item['source'] == 'product' &&
+            item['productId'] == productId &&
+            item['reservedBy'] == user.uid &&
+            item['status'] == 'Reserved',
+      );
+      if (activeItemIndex < 0) {
+        throw StateError(
+          'Cannot cancel this reservation because its active chat item is missing or inconsistent.',
+        );
+      }
+
+      items[activeItemIndex]['status'] = 'Cancelled';
+      transaction.update(productRef, {
+        'status': 'Available',
+        'reservedBy': null,
+        'reservedAt': null,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      transaction.update(chatRef, {
+        'offerItems': items,
+        'settlementBuyerConfirmed': false,
+        'settlementSellerConfirmed': false,
+        'updatedAt': FieldValue.serverTimestamp(),
+        'lastMessage': 'ألغى المشتري حجز المنتج وأصبح متاحًا مرة أخرى',
+      });
+    });
+
+    await _notifySafely(
+      userId: sellerId,
+      title: 'ألغى المشتري حجز المنتج',
+      message: 'ألغى المشتري حجز المنتج وأصبح متاحًا مرة أخرى.',
+      productId: productId,
+      chatId: chatId,
+    );
+  }
+
   Future<void> removeReservedProductFromChat({
     required String productId,
     required String sellerId,
