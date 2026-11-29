@@ -654,8 +654,8 @@ class OfferService {
         .doc(uid);
     final eventRef = reservationReference.collection('events').doc();
 
-    var cancelledFromWaitingList = false;
-    await _firestore.runTransaction((transaction) async {
+    final cancelledFromWaitingList =
+        await _firestore.runTransaction<bool>((transaction) async {
       final itemSnapshot = await transaction.get(itemReference);
       final reservationSnapshot = await transaction.get(reservationReference);
 
@@ -701,8 +701,7 @@ class OfferService {
           'actorId': uid,
           'occurredAt': FieldValue.serverTimestamp(),
         });
-        cancelledFromWaitingList = true;
-        return;
+        return true;
       }
 
       if (reservationData['status'] != 'Active' ||
@@ -729,6 +728,7 @@ class OfferService {
         'actorId': uid,
         'occurredAt': FieldValue.serverTimestamp(),
       });
+      return false;
     });
 
     if (cancelledFromWaitingList) return;
