@@ -301,6 +301,22 @@ try {
     }),
   );
   await assertSucceeds(
+    updateDoc(doc(forgedChatSeller, 'products/reserved-product'), {
+      status: 'Available',
+      reservedBy: null,
+      reservedAt: null,
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(
+    updateDoc(doc(forgedChatSeller, 'products/other-seller-reserved'), {
+      status: 'Available',
+      reservedBy: null,
+      reservedAt: null,
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertSucceeds(
     updateDoc(doc(forgedChatSeller, 'products/seller-editable'), {
       status: 'Available',
       reservedBy: null,
