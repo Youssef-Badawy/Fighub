@@ -38,9 +38,11 @@ the authenticated seller against the Firestore product or offer before deleting
 only image/video assets listed on that record. Chat message attachments are not
 sent to this endpoint and are never deleted by product or offer cleanup.
 
-The Flutter app attempts Cloudinary cleanup while the corresponding Firestore
-product or offer record is still available for ownership verification. Product
-deletion is allowed to continue if Cloudinary cleanup fails, so the listing is
-not blocked by a stale Worker; in that case, the asset may remain in Cloudinary
-and the app logs the cleanup failure. Do not interpret a successful listing
-deletion as proof that its remote media was deleted.
+The Flutter app first marks a product or offer as soft-deleted in Firestore
+(`isDeleted: true`) and keeps the source document available for ownership
+verification. The Worker independently verifies that soft-delete flag before
+removing the corresponding Cloudinary assets. The Firestore document is only
+hard-deleted after remote cleanup succeeds. If Cloudinary cleanup fails, the
+listing stays hidden and the document is retained for a retry on a later app
+launch or authentication transition. A hidden listing is not proof that its
+remote media has already been deleted.
