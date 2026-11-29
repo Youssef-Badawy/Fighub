@@ -1382,7 +1382,7 @@ class ChatService {
       });
 
       if (itemSource == 'offer') {
-        transaction.update(offerItemRef!, {
+        transaction.update(offerItemRef, {
           'status': 'Sold',
           'soldTo': buyerId,
           'soldAt': FieldValue.serverTimestamp(),
@@ -1393,7 +1393,7 @@ class ChatService {
         });
       } else {
         final now = FieldValue.serverTimestamp();
-        transaction.update(productRef!, {
+        transaction.update(productRef, {
           'status': 'Sold',
           'soldTo': buyerId,
           'soldAt': now,
