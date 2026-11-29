@@ -646,6 +646,91 @@ try {
     ),
   );
 
+  // Claiming the first waitlisted buyer must atomically reserve the source
+  // item, activate the existing reservation, append its event, and create the
+  // directional offers chat.
+  await setDoc(
+    doc(adminDb, 'offers/offer-1/items/claim-item'),
+    {
+      name: 'Waitlisted offer item',
+      price: '275',
+      status: 'Available',
+      reservedBy: null,
+      waitingUsers: ['customer-2'],
+    },
+  );
+  await setDoc(
+    doc(adminDb, 'offers/offer-1/items/claim-item/reservations/customer-2'),
+    {
+      userId: 'customer-2',
+      offerId: 'offer-1',
+      itemId: 'claim-item',
+      status: 'Waiting',
+      createdAt: new Date(),
+      cancelledAt: null,
+    },
+  );
+  const claimCustomer = env.authenticatedContext('customer-2', {
+    firebase: { sign_in_provider: 'password' },
+  }).firestore();
+  const claimBatch = writeBatch(claimCustomer);
+  claimBatch.update(
+    doc(claimCustomer, 'offers/offer-1/items/claim-item'),
+    {
+      status: 'Reserved',
+      reservedBy: 'customer-2',
+      reservedAt: serverTimestamp(),
+      waitingUsers: [],
+    },
+  );
+  claimBatch.update(
+    doc(claimCustomer, 'offers/offer-1/items/claim-item/reservations/customer-2'),
+    { status: 'Active', cancelledAt: null },
+  );
+  claimBatch.set(
+    doc(claimCustomer, 'offers/offer-1/items/claim-item/reservations/customer-2/events/claim-event'),
+    {
+      type: 'claimed',
+      status: 'Active',
+      offerId: 'offer-1',
+      itemId: 'claim-item',
+      userId: 'customer-2',
+      actorId: 'customer-2',
+      occurredAt: serverTimestamp(),
+    },
+  );
+  claimBatch.set(
+    doc(claimCustomer, 'chats/offers_customer-2_not-admin'),
+    {
+      productId: 'combined_offers_customer-2_not-admin',
+      productName: 'حساب مشتريات العروض',
+      chatType: 'offers',
+      buyerId: 'customer-2',
+      sellerId: 'not-admin',
+      participants: ['customer-2', 'not-admin'],
+      offerItems: [{
+        source: 'offer',
+        offerId: 'offer-1',
+        itemId: 'claim-item',
+        itemName: 'Waitlisted offer item',
+        price: '275',
+        imagePaths: [],
+        reservedBy: 'customer-2',
+        status: 'Reserved',
+      }],
+      settlementBuyerConfirmed: false,
+      settlementSellerConfirmed: false,
+      settledOrders: [],
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      lastMessage: 'تم حجز Waitlisted offer item',
+    },
+  );
+  await assertSucceeds(claimBatch.commit());
+  await assertSucceeds(
+    getDoc(doc(claimCustomer, 'chats/offers_customer-2_not-admin')),
+  );
+
   // Active offer cancellation releases the source item, closes the buyer
   // reservation, writes an immutable event, and marks the matching chat item
   // cancelled in one atomic batch.
