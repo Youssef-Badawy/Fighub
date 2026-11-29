@@ -1161,6 +1161,7 @@ class _ChatPageState extends State<ChatPage> {
                           final image = images.isNotEmpty ? images.first : '';
 
                           final isSold = item['status'] == 'Settled';
+                          final needsReview = item['status'] == 'NeedsReview';
                           final isSeller =
                               _chatService.currentUserId != null &&
                               _chatService.currentUserId ==
@@ -1266,7 +1267,21 @@ class _ChatPageState extends State<ChatPage> {
                                     ],
                                   ),
                                 ),
-                                if (isSold)
+                                if (needsReview)
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: Text(
+                                      isArabic
+                                          ? 'مراجعة مطلوبة — الحجز غير مؤكد'
+                                          : 'Needs review — reservation unverified',
+                                      style: TextStyle(
+                                        color: Theme.of(context).colorScheme.error,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  )
+                                else if (isSold)
                                   Align(
                                     alignment: Alignment.centerRight,
                                     child: Text(
