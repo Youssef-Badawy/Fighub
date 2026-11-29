@@ -396,6 +396,101 @@ class OfferService {
     }
   }
 
+  Map<String, dynamic> _buildOfferChatProjection({
+    required DocumentSnapshot<Map<String, dynamic>> chatSnapshot,
+    required String chatId,
+    required String buyerId,
+    required String sellerId,
+    required String offerId,
+    required String itemId,
+    required Map<String, dynamic> itemData,
+  }) {
+    final itemName = itemData['name']?.toString() ?? 'قطعة من العرض';
+    final price = itemData['price']?.toString() ?? '0';
+    final imagesRaw = itemData['imagePaths'];
+    final images = imagesRaw is List
+        ? imagesRaw.whereType<String>().toList()
+        : <String>[];
+    final newItem = <String, dynamic>{
+      'source': 'offer',
+      'offerId': offerId,
+      'itemId': itemId,
+      'itemName': itemName,
+      'price': price,
+      'imagePaths': images,
+      'reservedBy': buyerId,
+      'status': 'Reserved',
+    };
+
+    if (!chatSnapshot.exists) {
+      return {
+        'productId': 'combined_$chatId',
+        'productName': 'حساب مشتريات العروض',
+        'chatType': 'offers',
+        'buyerId': buyerId,
+        'sellerId': sellerId,
+        'participants': [buyerId, sellerId],
+        'offerItems': [newItem],
+        'settlementBuyerConfirmed': false,
+        'settlementSellerConfirmed': false,
+        'settledOrders': <Map<String, dynamic>>[],
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+        'lastMessage': 'تم حجز $itemName',
+      };
+    }
+
+    final data = chatSnapshot.data() ?? {};
+    final participants = data['participants'];
+    if ((data['chatType'] != null && data['chatType'] != 'offers') ||
+        data['buyerId'] != buyerId ||
+        data['sellerId'] != sellerId ||
+        participants is! List ||
+        !participants.contains(buyerId) ||
+        !participants.contains(sellerId)) {
+      throw StateError('Offer chat participants do not match the reservation.');
+    }
+
+    final rawItems = data['offerItems'];
+    final items = rawItems is List
+        ? rawItems.whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item)).toList()
+        : <Map<String, dynamic>>[];
+    final history = data['settledOrders'];
+    final wasSettled = history is List && history.whereType<Map>().any((order) {
+      final orderItems = order['items'];
+      return orderItems is List && orderItems.whereType<Map>().any(
+        (settledItem) =>
+            settledItem['offerId'] == offerId &&
+            settledItem['itemId'] == itemId,
+      );
+    });
+    if (wasSettled) {
+      throw StateError('A completed offer item cannot be reserved again.');
+    }
+
+    final index = items.indexWhere((item) =>
+        item['source'] == 'offer' &&
+        item['offerId'] == offerId &&
+        item['itemId'] == itemId);
+    if (index >= 0) {
+      if (items[index]['status'] != 'Cancelled') {
+        throw StateError('The offer item already exists as an active chat order.');
+      }
+      items[index] = newItem;
+    } else {
+      items.add(newItem);
+    }
+
+    return {
+      'offerItems': items,
+      'settlementBuyerConfirmed': false,
+      'settlementSellerConfirmed': false,
+      'updatedAt': FieldValue.serverTimestamp(),
+      'lastMessage': 'تم حجز $itemName',
+    };
+  }
+
   Future<void> reserveItem({
     required String offerId,
     required String itemId,
@@ -488,6 +583,23 @@ class OfferService {
         return;
       }
 
+      final sellerId = offerSnapshot.data()?['sellerId'] as String? ?? '';
+      if (sellerId.isEmpty || sellerId == uid) {
+        throw StateError('Invalid offer seller.');
+      }
+      final chatId = 'offers_${uid}_${sellerId}';
+      final chatReference = _firestore.collection('chats').doc(chatId);
+      final chatSnapshot = await transaction.get(chatReference);
+      final chatProjection = _buildOfferChatProjection(
+        chatSnapshot: chatSnapshot,
+        chatId: chatId,
+        buyerId: uid,
+        sellerId: sellerId,
+        offerId: offerId,
+        itemId: itemId,
+        itemData: itemData,
+      );
+
       transaction.set(reservationReference, {
         'userId': uid,
         'offerId': offerId,
@@ -509,16 +621,12 @@ class OfferService {
         'userId': uid, 'actorId': uid,
         'occurredAt': FieldValue.serverTimestamp(),
       });
+      if (chatSnapshot.exists) {
+        transaction.update(chatReference, chatProjection);
+      } else {
+        transaction.set(chatReference, chatProjection);
+      }
     });
-
-    final reservationSnapshot = await reservationReference.get();
-    if (reservationSnapshot.data()?['status'] == 'Active') {
-      await _syncReservedOfferItem(
-        offerId: offerId,
-        itemId: itemId,
-        buyerId: uid,
-      );
-    }
   }
 
   Future<void> claimWaitingReservation({
@@ -583,6 +691,23 @@ class OfferService {
         throw StateError('You are not first in the waiting list.');
       }
 
+      final sellerId = offerSnapshot.data()?['sellerId'] as String? ?? '';
+      if (sellerId.isEmpty || sellerId == uid) {
+        throw StateError('Invalid offer seller.');
+      }
+      final chatId = 'offers_${uid}_${sellerId}';
+      final chatReference = _firestore.collection('chats').doc(chatId);
+      final chatSnapshot = await transaction.get(chatReference);
+      final chatProjection = _buildOfferChatProjection(
+        chatSnapshot: chatSnapshot,
+        chatId: chatId,
+        buyerId: uid,
+        sellerId: sellerId,
+        offerId: offerId,
+        itemId: itemId,
+        itemData: itemData,
+      );
+
       transaction.update(reservationReference, {
         'status': 'Active',
         'cancelledAt': null,
@@ -600,13 +725,12 @@ class OfferService {
         'userId': uid, 'actorId': uid,
         'occurredAt': FieldValue.serverTimestamp(),
       });
+      if (chatSnapshot.exists) {
+        transaction.update(chatReference, chatProjection);
+      } else {
+        transaction.set(chatReference, chatProjection);
+      }
     });
-
-    await _syncReservedOfferItem(
-      offerId: offerId,
-      itemId: itemId,
-      buyerId: uid,
-    );
   }
 
   Stream<List<Map<String, dynamic>>> watchItemReservations({
