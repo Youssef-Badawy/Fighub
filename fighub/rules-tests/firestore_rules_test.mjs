@@ -117,6 +117,8 @@ try {
     });
     await setDoc(doc(db, 'offers/offer-1/items/item-1'), {
       name: 'Test offer item',
+      price: '100',
+      imagePaths: [],
       status: 'Available',
       reservedBy: null,
     });
@@ -566,6 +568,24 @@ try {
       lastMessage: 'تم حجز Test offer item',
     },
   );
+  offerReserveBatch.set(
+    doc(registeredCustomer, 'chats/offers_customer-1_not-admin/orders/offer_offer-1_item-1'),
+    {
+      orderId: 'offer_offer-1_item-1',
+      source: 'offer',
+      offerId: 'offer-1',
+      itemId: 'item-1',
+      buyerId: 'customer-1',
+      sellerId: 'not-admin',
+      chatId: 'offers_customer-1_not-admin',
+      itemName: 'Test offer item',
+      price: '100',
+      imagePaths: [],
+      status: 'Reserved',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    },
+  );
   await assertSucceeds(offerReserveBatch.commit());
   await assertSucceeds(
     getDoc(doc(registeredCustomer, 'chats/offers_customer-1_not-admin')),
@@ -703,6 +723,24 @@ try {
     },
   );
   claimBatch.set(
+    doc(claimCustomer, 'chats/offers_customer-2_not-admin/orders/offer_offer-1_claim-item'),
+    {
+      orderId: 'offer_offer-1_claim-item',
+      source: 'offer',
+      offerId: 'offer-1',
+      itemId: 'claim-item',
+      buyerId: 'customer-2',
+      sellerId: 'not-admin',
+      chatId: 'offers_customer-2_not-admin',
+      itemName: 'Waitlisted offer item',
+      price: '275',
+      imagePaths: [],
+      status: 'Reserved',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    },
+  );
+  claimBatch.set(
     doc(claimCustomer, 'chats/offers_customer-2_not-admin'),
     {
       productId: 'combined_offers_customer-2_not-admin',
@@ -785,6 +823,10 @@ try {
     settlementSellerConfirmed: false,
     updatedAt: serverTimestamp(),
   });
+  cancelOfferBatch.update(
+    doc(registeredCustomer, 'chats/offers_customer-1_not-admin/orders/offer_offer-1_item-1'),
+    { status: 'Cancelled', updatedAt: serverTimestamp() },
+  );
   cancelOfferBatch.set(
     doc(
       registeredCustomer,
@@ -1114,6 +1156,24 @@ try {
         status: 'Settled',
         soldTo: 'customer-1',
       }],
+      updatedAt: serverTimestamp(),
+    },
+  );
+  validOfferSale.set(
+    doc(offerSeller, 'chats/offers_customer-1_not-admin/orders/offer_sale-offer_sale-item'),
+    {
+      orderId: 'offer_sale-offer_sale-item',
+      source: 'offer',
+      offerId: 'sale-offer',
+      itemId: 'sale-item',
+      buyerId: 'customer-1',
+      sellerId: 'not-admin',
+      chatId: 'offers_customer-1_not-admin',
+      itemName: 'Sale offer item',
+      price: '350',
+      imagePaths: [],
+      status: 'Settled',
+      createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     },
   );
