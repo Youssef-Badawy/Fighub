@@ -194,6 +194,32 @@ try {
     firebase: { sign_in_provider: 'password' },
   }).firestore();
 
+  // Chat identity and participant membership are immutable to both parties.
+  const ordinaryChatRef = doc(
+    registeredCustomer,
+    'chats/products_customer-1_not-admin',
+  );
+  await assertFails(updateDoc(ordinaryChatRef, {
+    sellerId: 'attacker-account',
+  }));
+  await assertFails(updateDoc(ordinaryChatRef, {
+    buyerId: 'attacker-account',
+  }));
+  await assertFails(updateDoc(ordinaryChatRef, {
+    participants: ['customer-1', 'attacker-account'],
+  }));
+  await assertFails(updateDoc(ordinaryChatRef, {
+    chatType: 'offers',
+  }));
+
+  const unrelatedUser = env.authenticatedContext('unrelated-user', {
+    firebase: { sign_in_provider: 'password' },
+  }).firestore();
+  await assertFails(updateDoc(
+    doc(unrelatedUser, 'chats/products_customer-1_not-admin'),
+    { lastMessage: 'forged message preview' },
+  ));
+
   // Ordinary reservation ledger, normalized order, source product, and chat
   // projection must be committed together.
   const ledgerReservation = writeBatch(registeredCustomer);
