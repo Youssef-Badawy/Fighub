@@ -567,10 +567,53 @@ try {
       imagePaths: [],
       reservedBy: 'customer-1',
       status: 'Reserved',
+      orderId: 'product_print-order-1',
     }],
     settlementBuyerConfirmed: false,
     settlementSellerConfirmed: false,
     settledOrders: [],
+  });
+  printPurchaseBatch.set(doc(
+    registeredCustomer,
+    'products/print-order-1/reservations/customer-1',
+  ), {
+    productId: 'print-order-1',
+    buyerId: 'customer-1',
+    sellerId: 'not-admin',
+    chatId: 'printing_customer-1_not-admin',
+    status: 'Active',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  printPurchaseBatch.set(doc(
+    registeredCustomer,
+    'chats/printing_customer-1_not-admin/orders/product_print-order-1',
+  ), {
+    orderId: 'product_print-order-1',
+    source: 'product',
+    productId: 'print-order-1',
+    buyerId: 'customer-1',
+    sellerId: 'not-admin',
+    chatId: 'printing_customer-1_not-admin',
+    itemName: 'Test print',
+    price: '200',
+    imagePaths: [],
+    status: 'Reserved',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  printPurchaseBatch.set(doc(
+    registeredCustomer,
+    'products/print-order-1/reservations/customer-1/events/initial-reserve',
+  ), {
+    type: 'reserved',
+    status: 'Active',
+    productId: 'print-order-1',
+    buyerId: 'customer-1',
+    sellerId: 'not-admin',
+    actorId: 'customer-1',
+    actorRole: 'buyer',
+    occurredAt: serverTimestamp(),
   });
   await assertSucceeds(printPurchaseBatch.commit());
 
