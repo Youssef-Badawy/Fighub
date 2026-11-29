@@ -1687,7 +1687,10 @@ class ChatService {
             .toList());
   }
 
-  Stream<List<Map<String, dynamic>>> watchMessages(String chatId) {
+  Stream<List<Map<String, dynamic>>> watchMessages(
+    String chatId, {
+    int limit = 50,
+  }) {
     final user = _auth.currentUser;
     if (chatId.isEmpty || user == null) {
       return Stream.value(const <Map<String, dynamic>>[]);
@@ -1726,10 +1729,13 @@ class ChatService {
       }, onError: controller.addError);
 
       final messagesSubscription = _messagesCollection(chatId)
-          .orderBy('createdAt')
+          .orderBy('createdAt', descending: true)
+          .limit(limit < 1 ? 50 : limit)
           .snapshots()
           .listen((snapshot) {
-            latestMessages = snapshot.docs;
+            // Keep only a bounded live window. Reverse it for the existing
+            // oldest-first chat UI; the page grows this window on demand.
+            latestMessages = snapshot.docs.reversed.toList(growable: false);
             emitVisibleMessages();
           }, onError: controller.addError);
 
