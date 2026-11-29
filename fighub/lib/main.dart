@@ -122,11 +122,11 @@ class _FigHubBootstrapState extends State<FigHubBootstrap> {
             theme: ThemeData(
               useMaterial3: true,
               colorScheme: ColorScheme.fromSeed(
-                seedColor: const Color(0xFF246BCE),
+                seedColor: const Color(0xFF7655D9),
               ),
             ),
             home: Scaffold(
-              backgroundColor: const Color(0xFF246BCE),
+              backgroundColor: const Color(0xFF7655D9),
               body: SafeArea(
                 child: Center(
                   child: Padding(
@@ -174,7 +174,7 @@ class _FigHubBootstrapState extends State<FigHubBootstrap> {
           theme: ThemeData(
             useMaterial3: true,
             colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF246BCE),
+              seedColor: const Color(0xFF7655D9),
             ),
           ),
           home: const FigHubWelcomeScreen(),
@@ -269,8 +269,11 @@ class _FigHubAppState extends State<FigHubApp> {
   ThemeData _buildTheme(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF246BCE),
+      seedColor: const Color(0xFF7655D9),
       brightness: brightness,
+    ).copyWith(
+      secondary: const Color(0xFFFF8A65),
+      tertiary: const Color(0xFF26A69A),
     );
     final roundedBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
