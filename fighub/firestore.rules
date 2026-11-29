@@ -1422,6 +1422,21 @@ service cloud.firestore {
             /databases/$(database)/documents/chats/$(chatId)/orders/$(request.resource.data.orderId)
           ).data;
         }
+        function saleOfferItemAfter() {
+          return getAfter(
+            /databases/$(database)/documents/offers/$(request.resource.data.offerId)/items/$(request.resource.data.itemId)
+          ).data;
+        }
+        function saleOfferReservationAfter() {
+          return getAfter(
+            /databases/$(database)/documents/offers/$(request.resource.data.offerId)/items/$(request.resource.data.itemId)/reservations/$(request.resource.data.buyerId)
+          ).data;
+        }
+        function saleOfferAfter() {
+          return getAfter(
+            /databases/$(database)/documents/offers/$(request.resource.data.offerId)
+          ).data;
+        }
 
         allow read: if request.auth != null
                     && request.auth.token.firebase.sign_in_provider != 'anonymous'
@@ -1436,28 +1451,56 @@ service cloud.firestore {
                       ).data.sellerId
                       && request.resource.data.keys().hasOnly([
                         'saleId', 'source', 'productId', 'orderId',
+                        'offerId', 'itemId',
                         'buyerId', 'sellerId', 'chatId', 'itemName',
                         'price', 'imagePaths', 'status', 'soldAt', 'createdAt'
                       ])
                       && request.resource.data.saleId == saleId
-                      && request.resource.data.source == 'product'
-                      && request.resource.data.productId is string
-                      && request.resource.data.orderId
-                         == 'product_' + request.resource.data.productId
-                      && saleProductAfter().status == 'Sold'
-                      && saleProductAfter().sellerId == request.resource.data.sellerId
-                      && saleProductAfter().soldTo == request.resource.data.buyerId
-                      && saleReservationAfter().status == 'Settled'
-                      && saleReservationAfter().buyerId == request.resource.data.buyerId
-                      && saleReservationAfter().sellerId == request.resource.data.sellerId
-                      && saleReservationAfter().chatId == chatId
-                      && saleOrderAfter().status == 'Settled'
-                      && saleOrderAfter().buyerId == request.resource.data.buyerId
-                      && saleOrderAfter().sellerId == request.resource.data.sellerId
                       && request.resource.data.chatId == chatId
+                      && request.resource.data.buyerId == get(
+                        /databases/$(database)/documents/chats/$(chatId)
+                      ).data.buyerId
+                      && request.resource.data.sellerId == get(
+                        /databases/$(database)/documents/chats/$(chatId)
+                      ).data.sellerId
                       && request.resource.data.status == 'Settled'
                       && request.resource.data.soldAt == request.time
-                      && request.resource.data.createdAt == request.time;
+                      && request.resource.data.createdAt == request.time
+                      && (
+                        (
+                          request.resource.data.source == 'product'
+                          && request.resource.data.productId is string
+                          && request.resource.data.orderId
+                             == 'product_' + request.resource.data.productId
+                          && saleProductAfter().status == 'Sold'
+                          && saleProductAfter().sellerId == request.resource.data.sellerId
+                          && saleProductAfter().soldTo == request.resource.data.buyerId
+                          && saleReservationAfter().status == 'Settled'
+                          && saleReservationAfter().buyerId == request.resource.data.buyerId
+                          && saleReservationAfter().sellerId == request.resource.data.sellerId
+                          && saleReservationAfter().chatId == chatId
+                          && saleOrderAfter().status == 'Settled'
+                          && saleOrderAfter().buyerId == request.resource.data.buyerId
+                          && saleOrderAfter().sellerId == request.resource.data.sellerId
+                        )
+                        ||
+                        (
+                          request.resource.data.source == 'offer'
+                          && request.resource.data.offerId is string
+                          && request.resource.data.itemId is string
+                          && request.resource.data.saleId
+                             == 'offer_' + request.resource.data.offerId + '_' + request.resource.data.itemId
+                          && saleOfferAfter().sellerId == request.resource.data.sellerId
+                          && saleOfferItemAfter().status == 'Sold'
+                          && saleOfferItemAfter().soldTo == request.resource.data.buyerId
+                          && saleOfferItemAfter().soldAt == request.time
+                          && saleOfferItemAfter().name == request.resource.data.itemName
+                          && saleOfferItemAfter().price == request.resource.data.price
+                          && saleOfferReservationAfter().status == 'Settled'
+                          && saleOfferReservationAfter().userId == request.resource.data.buyerId
+                          && saleOfferReservationAfter().settledAt == request.time
+                        )
+                      );
 
         allow update, delete: if false;
       }
