@@ -161,14 +161,19 @@ Still pending:
   the existing reservation, source item, normalized chat order, legacy chat
   projection, and immutable reservation event atomically. A `Waiting`
   reservation does not create an active order until it claims first position.
-- Buyer cancellation updates the source record, reservation, normalized order,
-  legacy chat projection, and immutable cancellation event atomically.
-  Seller-side offer cancellation remains a separate flow to audit.
+- Buyer and seller cancellation update the source record, reservation,
+  normalized order, legacy chat projection, and immutable cancellation event
+  atomically. Seller-side offer cancellation is restricted to the offer owner,
+  records the seller actor, and sends a failure-safe buyer notification after
+  the transaction commits.
 - Individual offer sale and two-party settlement validate source and active
   reservation state before atomically changing source/reservation/order state
-  and creating immutable sale history. Confirmation flags are not proof of a
-  valid sale by themselves. Ordinary product reserve/cancel/sale/settlement
-  already uses the same normalized order pattern.
+  and creating immutable sale history. Seller-side offer cancellation and
+  rebooking also update the source reservation, normalized order, legacy chat
+  projection, and append-only events atomically. Confirmation flags are not
+  proof of a valid sale by themselves. Ordinary product reserve/cancel/rebook/
+  sale/settlement and 3D Printing purchase/settlement use normalized order and
+  immutable lifecycle evidence.
 - Retrying any client operation must be idempotent. A duplicate retry must not
   create a second order or sale.
 
@@ -194,8 +199,13 @@ Still pending:
    `settledOrders`. Keep legacy reads until migration verification is complete.
 6. Only then remove the old array readers and fields in a later release.
 
-The remaining 3D Printing order migration, order-event subcollections, legacy
-backfill, and rules cutover remain implementation work. The current changes are
+The ordinary-product and group-offer normalized order/event paths are now
+implemented, and 3D Printing creates its normalized order, reservation ledger,
+and reservation event atomically with stock decrement and the printing-chat
+update. Immutable sale records are also implemented for ordinary products,
+group offers, and 3D Printing. The remaining work is the controlled legacy
+backfill/quarantine, expanded forged-chat/legacy-array regression coverage,
+reader and writer cutover, and a staged rules rollout. The current changes are
 on the draft audit branch only; no production schema or Firestore rules have
 been deployed.
 
