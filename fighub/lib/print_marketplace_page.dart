@@ -1013,6 +1013,11 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
     final productRef = _db.collection('print_products').doc(productId);
     final chatId = 'printing_${user.uid}_${widget.businessId}';
     final chatRef = _db.collection('chats').doc(chatId);
+    final reservationRef =
+        orderRef.collection('reservations').doc(user.uid);
+    final orderProjectionRef =
+        chatRef.collection('orders').doc('product_${orderRef.id}');
+    final eventRef = reservationRef.collection('events').doc();
     late String reservedProductName;
 
     try {
@@ -1021,7 +1026,13 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
         // committed atomically or not committed at all.
         final productSnapshot = await transaction.get(productRef);
         final chatSnapshot = await transaction.get(chatRef);
+        final reservationSnapshot = await transaction.get(reservationRef);
+        final orderProjectionSnapshot =
+            await transaction.get(orderProjectionRef);
 
+        if (reservationSnapshot.exists || orderProjectionSnapshot.exists) {
+          throw StateError('معرّف الطلب مستخدم بالفعل، حاول مرة أخرى.');
+        }
         if (!productSnapshot.exists) throw StateError('المنتج غير موجود');
         final data = productSnapshot.data()!;
         final sellerId = data['sellerId'] as String? ?? '';
@@ -1047,6 +1058,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
           'imagePaths': imagePaths,
           'reservedBy': user.uid,
           'status': 'Reserved',
+          'orderId': 'product_${orderRef.id}',
         };
 
         if (chatSnapshot.exists) {
@@ -1099,6 +1111,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
           'lastOrderId': orderRef.id,
           'updatedAt': FieldValue.serverTimestamp(),
         });
+        final now = FieldValue.serverTimestamp();
         transaction.set(orderRef, {
           'productType': 'print_order',
           'sourcePrintProductId': productId,
@@ -1115,7 +1128,40 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
           'imagePath': imageUrl,
           'imagePaths': imagePaths,
           'status': 'Reserved',
-          'createdAt': FieldValue.serverTimestamp(),
+          'createdAt': now,
+        });
+        transaction.set(reservationRef, {
+          'productId': orderRef.id,
+          'buyerId': user.uid,
+          'sellerId': sellerId,
+          'chatId': chatId,
+          'status': 'Active',
+          'createdAt': now,
+          'updatedAt': now,
+        });
+        transaction.set(orderProjectionRef, {
+          'orderId': 'product_${orderRef.id}',
+          'source': 'product',
+          'productId': orderRef.id,
+          'buyerId': user.uid,
+          'sellerId': sellerId,
+          'chatId': chatId,
+          'itemName': productName,
+          'price': price,
+          'imagePaths': imagePaths,
+          'status': 'Reserved',
+          'createdAt': now,
+          'updatedAt': now,
+        });
+        transaction.set(eventRef, {
+          'type': 'reserved',
+          'status': 'Active',
+          'productId': orderRef.id,
+          'buyerId': user.uid,
+          'sellerId': sellerId,
+          'actorId': user.uid,
+          'actorRole': 'buyer',
+          'occurredAt': now,
         });
       });
 
