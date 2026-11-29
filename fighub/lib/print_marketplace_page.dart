@@ -1058,7 +1058,6 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
           'imagePaths': imagePaths,
           'reservedBy': user.uid,
           'status': 'Reserved',
-          'orderId': 'product_${orderRef.id}',
         };
 
         if (chatSnapshot.exists) {
