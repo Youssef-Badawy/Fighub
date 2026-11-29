@@ -137,6 +137,8 @@ try {
       'offers/sale-offer/items/sale-item/reservations/customer-1',
     ), {
       userId: 'customer-1',
+      offerId: 'sale-offer',
+      itemId: 'sale-item',
       status: 'Active',
     });
     await setDoc(doc(db, 'chats/offers_customer-1_not-admin'), {
