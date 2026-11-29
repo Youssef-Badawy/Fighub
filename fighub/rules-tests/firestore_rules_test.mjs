@@ -620,13 +620,7 @@ try {
     registeredCustomer,
     'chats/offers_customer-1_not-admin',
   );
-  cancelOfferBatch.set(activeOfferChatRef, {
-    productId: 'combined_offers_customer-1_not-admin',
-    productName: 'حساب مشتريات العروض',
-    chatType: 'offers',
-    buyerId: 'customer-1',
-    sellerId: 'not-admin',
-    participants: ['customer-1', 'not-admin'],
+  cancelOfferBatch.update(activeOfferChatRef, {
     offerItems: [{
       source: 'offer',
       offerId: 'offer-1',
@@ -635,11 +629,11 @@ try {
       price: '100',
       imagePaths: [],
       reservedBy: 'customer-1',
-      status: 'Reserved',
+      status: 'Cancelled',
     }],
     settlementBuyerConfirmed: false,
     settlementSellerConfirmed: false,
-    settledOrders: [],
+    updatedAt: serverTimestamp(),
   });
   cancelOfferBatch.update(
     doc(registeredCustomer, 'offers/offer-1/items/item-1'),
