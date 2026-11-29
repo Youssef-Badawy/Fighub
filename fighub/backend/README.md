@@ -205,8 +205,12 @@ and reservation event atomically with stock decrement and the printing-chat
 update. Immutable sale records are also implemented for ordinary products,
 group offers, and 3D Printing. The remaining work is the controlled legacy
 backfill/quarantine, expanded forged-chat/legacy-array regression coverage,
-reader and writer cutover, and a staged rules rollout. The current changes are
-on the draft audit branch only; no production schema or Firestore rules have
+reader and writer cutover, and a staged rules rollout. Emulator coverage now
+also rejects chat identity/participant replacement, non-participant chat updates,
+forged message sender IDs, recipient edits/deletes, and invalid message receipt
+transitions. Direct legacy-array mutation coverage remains pending because those
+fields are still written by supported compatibility paths. The current changes
+are on the draft audit branch only; no production schema or Firestore rules have
 been deployed.
 
 ### Historical baseline before the first implementation pass (2026-11-29)
