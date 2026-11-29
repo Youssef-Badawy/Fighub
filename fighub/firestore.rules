@@ -808,12 +808,25 @@ service cloud.firestore {
                                 resource.data.status == 'Waiting'
                                 && request.resource.data.status == 'Cancelled'
                                 && request.resource.data.cancelledAt == request.time
-                                && getAfter(
-                                  /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
-                                ).data.status == 'Reserved'
-                                && getAfter(
-                                  /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
-                                ).data.reservedBy != request.auth.uid
+                                && (
+                                  (
+                                    getAfter(
+                                      /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+                                    ).data.status == 'Reserved'
+                                    && getAfter(
+                                      /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+                                    ).data.reservedBy != request.auth.uid
+                                  )
+                                  ||
+                                  (
+                                    getAfter(
+                                      /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+                                    ).data.status == 'Available'
+                                    && getAfter(
+                                      /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+                                    ).data.reservedBy == null
+                                  )
+                                )
                                 && !(request.auth.uid in getAfter(
                                   /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
                                 ).data.waitingUsers)
