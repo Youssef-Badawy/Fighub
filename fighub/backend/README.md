@@ -81,7 +81,7 @@ failure from masking the original upload/Firestore error. Orphaned uploads may
 remain until a verified cleanup mechanism is implemented.
 
 
-## Firestore reservation and settlement migration (design only)
+## Firestore reservation and settlement migration
 
 The current application has two different reservation representations:
 
@@ -95,6 +95,23 @@ The current application has two different reservation representations:
 
 Do not create a second competing reservation ledger for group offers. Reuse
 their existing reservation documents as the authoritative lifecycle record.
+
+### Implementation status (2026-11-29)
+
+The following parts are implemented on the `fix/prebuild-stability-audit` branch and covered by Firestore Emulator tests:
+
+- Ordinary product reserve, buyer/seller cancel, rebook, individual sale, and settlement write the source product, per-buyer reservation ledger, normalized chat order, immutable lifecycle event, and temporary legacy chat projection atomically.
+- Ordinary-product reconciliation checks the source product, reservation ledger, and normalized order. Contradictory or incomplete records are marked `NeedsReview` instead of being silently revived from a stale chat snapshot.
+- 3D Printing purchase writes the stock decrement, print order, printing chat projection, ordinary reservation ledger, normalized order, and immutable reservation event in one transaction.
+- Ordinary-product and 3D Printing settlement create immutable `chats/{chatId}/sales/{saleId}` records. Firestore rules reject sale-record updates and deletes.
+- Firestore Emulator tests cover ordinary reservation lifecycle, immutable events/sales, and 3D Printing purchase plus settlement.
+
+Still pending:
+
+- Offer items continue to use their existing offer reservation documents, but their normalized chat-order projection and immutable sale records are not yet migrated.
+- Legacy active reservations and completed sales still need a controlled, auditable backfill.
+- `offerItems` and `settledOrders` remain in use as temporary compatibility projections; client writes have not yet been disabled.
+- Production Firestore rules have not been deployed. Keep this branch and its rules tests separate from production until the remaining flows and migration are verified.
 
 ### Target model
 
@@ -169,7 +186,7 @@ This section is an implementation contract, not a claim that the migration is
 already deployed. No production schema or Firestore rules are changed by
 documenting this plan.
 
-### Current-code audit findings (2026-11-29)
+### Historical baseline before the first implementation pass (2026-11-29)
 
 The first implementation pass must account for these concrete paths; changing only
 `ProductService.reserveProduct` would leave the lifecycle inconsistent:
