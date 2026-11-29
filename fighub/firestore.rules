@@ -1243,7 +1243,7 @@ service cloud.firestore {
                         /databases/$(database)/documents/chats/$(chatId)
                       ).data.participants
                       && resource.data.source == 'product'
-                      && request.resource.data.status in ['Reserved', 'Cancelled']
+                      && request.resource.data.status in ['Reserved', 'Cancelled', 'Settled']
                       && request.resource.data.diff(resource.data)
                          .affectedKeys().hasOnly(['status', 'updatedAt'])
                       && request.resource.data.updatedAt == request.time
