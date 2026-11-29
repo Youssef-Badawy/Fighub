@@ -1393,14 +1393,26 @@ class ChatService {
         });
       } else {
         final now = FieldValue.serverTimestamp();
-        transaction.update(productRef, {
+        final ordinaryProductRef = productRef;
+        final ordinaryReservationRef = reservationRef;
+        final ordinaryEventRef = eventRef;
+        final ordinaryOrderRef = orderRef;
+        if (ordinaryProductRef == null ||
+            ordinaryReservationRef == null ||
+            ordinaryEventRef == null ||
+            ordinaryOrderRef == null ||
+            reservationSnapshot == null ||
+            orderSnapshot == null) {
+          throw StateError('Ordinary product settlement references are incomplete.');
+        }
+        transaction.update(ordinaryProductRef, {
           'status': 'Sold',
           'soldTo': buyerId,
           'soldAt': now,
         });
-        final ledgerExists = reservationSnapshot.exists == true;
+        final ledgerExists = reservationSnapshot.exists;
         final productId = selected['productId'] as String? ?? itemId;
-        transaction.set(reservationRef, {
+        transaction.set(ordinaryReservationRef, {
           'productId': productId,
           'buyerId': buyerId,
           'sellerId': sellerId,
@@ -1409,7 +1421,7 @@ class ChatService {
           if (!ledgerExists) 'createdAt': now,
           'updatedAt': now,
         }, SetOptions(merge: true));
-        transaction.set(eventRef!, {
+        transaction.set(ordinaryEventRef, {
           'type': ledgerExists ? 'settled' : 'legacy_settled',
           'status': 'Settled',
           'productId': productId,
@@ -1419,7 +1431,7 @@ class ChatService {
           'actorRole': 'seller',
           'occurredAt': now,
         });
-        transaction.set(orderRef!, {
+        transaction.set(ordinaryOrderRef, {
           'orderId': 'product_$productId',
           'source': 'product',
           'productId': productId,
@@ -1430,7 +1442,7 @@ class ChatService {
           'price': selected['price'],
           'imagePaths': selected['imagePaths'] ?? <String>[],
           'status': 'Settled',
-          if (orderSnapshot!.exists != true) 'createdAt': now,
+          if (!orderSnapshot.exists) 'createdAt': now,
           'updatedAt': now,
         }, SetOptions(merge: true));
       }
