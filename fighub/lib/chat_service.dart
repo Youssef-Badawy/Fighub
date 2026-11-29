@@ -555,7 +555,6 @@ class ChatService {
       chatType: chatType,
     );
     final ref = _firestore.collection('chats').doc(chatId);
-    final saleRef = ref.collection('sales').doc('offer_${offerId}_${itemId}');
     final newItem = <String, dynamic>{
       'source': 'product',
       'productId': productId,
@@ -571,8 +570,6 @@ class ChatService {
 
     await _firestore.runTransaction((transaction) async {
       final snapshot = await transaction.get(ref);
-      final saleSnapshot = await transaction.get(saleRef);
-      if (saleSnapshot.exists) return;
 
       if (!snapshot.exists) {
         transaction.set(ref, {
@@ -1030,6 +1027,7 @@ class ChatService {
       chatType: 'offers',
     );
     final ref = _firestore.collection('chats').doc(chatId);
+    final saleRef = ref.collection('sales').doc('offer_${offerId}_${itemId}');
     final newItem = <String, dynamic>{
       'source': 'offer',
       'offerId': offerId,
@@ -1931,6 +1929,8 @@ class ChatService {
 
     await _firestore.runTransaction((transaction) async {
       final snapshot = await transaction.get(ref);
+      final saleSnapshot = await transaction.get(saleRef);
+      if (saleSnapshot.exists) return;
 
       if (!snapshot.exists) {
         transaction.set(ref, {
