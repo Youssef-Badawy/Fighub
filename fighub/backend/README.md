@@ -109,8 +109,8 @@ The following parts are implemented on the `fix/prebuild-stability-audit` branch
 
 Still pending:
 
-- Offer items continue to use their existing offer reservation documents, but their normalized chat-order projection and complete lifecycle event history are not yet migrated.
-- Active offer reservation creation and first-in-waitlist claim now update the source item, existing per-buyer reservation, immutable lifecycle event, and directional legacy offers-chat projection in one Firestore transaction. The item snapshot in chat is derived from the authoritative offer item. Seller notification is dispatched after commit and is failure-safe. Buyer cancellation of an active offer reservation reads and validates the matching directional offers chat before writing, then commits the source item release, reservation cancellation, immutable cancellation event, and legacy chat-item cancellation in one transaction. If an existing chat has mismatched participants or lacks the matching active item, cancellation fails closed. Waiting-list cancellation remains a source/reservation/event transaction because a waiting buyer has no active chat order. The normalized offer order projection and complete normalized order-event history are still pending.
+- Offer items continue to use their existing per-buyer reservation documents. Their normalized chat-order projection is now implemented across reserve, first-position claim, cancellation, individual sale, and group settlement; full order-subcollection event history and legacy backfill remain pending.
+- Active offer reservation creation and first-in-waitlist claim update the source item, existing per-buyer reservation, immutable reservation event, directional legacy chat projection, and normalized `chats/{chatId}/orders/offer_{offerId}_{itemId}` record in one Firestore transaction. Rebooking is allowed only from a matching Cancelled order; Settled or inconsistent orders are rejected. Seller notification is dispatched after commit and is failure-safe. Buyer cancellation updates the source item, reservation, immutable cancellation event, legacy chat projection, and normalized order atomically; it fails closed if the active purchase chat is missing or inconsistent. Individual offer sale and group settlement mark the normalized order Settled in the same transaction as the source item, reservation, and immutable sale record. Firestore rules validate offer orders against the source offer/item/reservation and require a matching immutable sale record before an order can be Settled. Waiting-list cancellation remains a source/reservation/event transaction because a waiting buyer has no active chat order.
 - Legacy active reservations and completed sales still need a controlled, auditable backfill.
 - `offerItems` and `settledOrders` remain in use as temporary compatibility projections; client writes have not yet been disabled.
 - Production Firestore rules have not been deployed. Keep this branch and its rules tests separate from production until the remaining flows and migration are verified.
@@ -121,20 +121,24 @@ Still pending:
    reservations. Keep source IDs, buyer ID, seller ID, status, created/cancelled/
    settled timestamps, and an immutable reservation identity. Product status
    remains a fast marketplace index, not the only audit record.
-2. Add `chats/{chatId}/orders/{orderId}` as the normalized chat read model for
-   ordinary products, offer items, and 3D Printing purchases. Use deterministic
-   IDs derived from source type and source document IDs so retries are
-   idempotent. Keep source type/path, product or offer/item IDs, buyer/seller
-   IDs, display snapshot, status, and lifecycle timestamps. The source
-   reservation/product records remain authoritative; this chat document is
-   validated against them on every state transition. Append immutable
+2. The normalized `chats/{chatId}/orders/{orderId}` read model is now
+   implemented for ordinary products and group-offer items. Ordinary orders
+   use `product_{productId}`; offer orders use
+   `offer_{offerId}_{itemId}`. Source products/offers and their reservation
+   records remain authoritative, and Firestore rules validate each order
+   transition against the after-state of those records. Offer order state is
+   written on reserve, first-position claim, cancel, individual sale, and group
+   settlement. 3D Printing still needs to move its existing atomic order/chat
+   projection into this shared subcollection. Append immutable
    `orders/{orderId}/events/{eventId}` entries for reserve, waitlist, claim,
-   cancel, rebook, and settle transitions so repeated cancellation/rebooking
-   does not erase the lifecycle history.
-3. Replace the mutable `settledOrders` array with immutable per-sale documents
-   under `chats/{chatId}/sales/{saleId}`. Each sale records the buyer, seller,
-   source order IDs, item snapshots, and server settlement time. A sale record
-   is created once and cannot be edited or deleted by either participant.
+   cancel, rebook, and settle transitions; current offer lifecycle events
+   remain under each offer reservation's `events` subcollection.
+3. Immutable per-sale documents under `chats/{chatId}/sales/{saleId}`
+   are now created for ordinary-product and group-offer sales/settlements.
+   Rules bind offer sale snapshots, including item name, price, and images, to
+   the source offer item and settled buyer reservation. Complete the same
+   immutable sale-history coverage for 3D Printing before removing the mutable
+   `settledOrders` compatibility array.
 4. Keep chat documents for conversation metadata, unread/read state, shipping
    workflow, and message preview only. New clients read order and sale
    subcollections; the old `offerItems` and `settledOrders` fields remain a
@@ -149,16 +153,18 @@ Still pending:
 - Buyer reserves an ordinary product: create the product reservation, change
   the product to `Reserved`, and create/update its chat order in one Firestore
   transaction.
-- Buyer reserves an offer item: create/update its existing offer reservation,
-  change the source item, and create/update the chat order in one transaction.
-  A `Waiting` reservation does not create an active order until the buyer
-  claims the first position.
-- Buyer cancellation, seller cancellation, and waitlist promotion update the
-  source record, reservation record, chat order, and chat preview atomically.
-- Individual sale and two-party settlement validate every source and active
-  reservation before atomically changing source/reservation/order state and
-  creating immutable sale history. Confirmation flags are not proof of a
-  valid sale by themselves.
+- Buyer offer reservation and first-position waitlist claim create/update
+  the existing reservation, source item, normalized chat order, legacy chat
+  projection, and immutable reservation event atomically. A `Waiting`
+  reservation does not create an active order until it claims first position.
+- Buyer cancellation updates the source record, reservation, normalized order,
+  legacy chat projection, and immutable cancellation event atomically.
+  Seller-side offer cancellation remains a separate flow to audit.
+- Individual offer sale and two-party settlement validate source and active
+  reservation state before atomically changing source/reservation/order state
+  and creating immutable sale history. Confirmation flags are not proof of a
+  valid sale by themselves. Ordinary product reserve/cancel/sale/settlement
+  already uses the same normalized order pattern.
 - Retrying any client operation must be idempotent. A duplicate retry must not
   create a second order or sale.
 
@@ -184,9 +190,10 @@ Still pending:
    `settledOrders`. Keep legacy reads until migration verification is complete.
 6. Only then remove the old array readers and fields in a later release.
 
-This section is an implementation contract, not a claim that the migration is
-already deployed. No production schema or Firestore rules are changed by
-documenting this plan.
+The remaining 3D Printing order migration, order-event subcollections, legacy
+backfill, and rules cutover remain implementation work. The current changes are
+on the draft audit branch only; no production schema or Firestore rules have
+been deployed.
 
 ### Historical baseline before the first implementation pass (2026-11-29)
 
