@@ -1238,7 +1238,7 @@ service cloud.firestore {
 
         allow create: if request.auth != null
                       && request.auth.token.firebase.sign_in_provider != 'anonymous'
-                      && request.auth.uid in get(
+                      && request.auth.uid in getAfter(
                         /databases/$(database)/documents/chats/$(chatId)
                       ).data.participants
                       && request.resource.data.status in ['Reserved', 'Cancelled', 'Settled']
