@@ -612,6 +612,89 @@ try {
     ),
   );
 
+  // Active offer cancellation releases the source item, closes the buyer
+  // reservation, writes an immutable event, and marks the matching chat item
+  // cancelled in one atomic batch.
+  const cancelOfferBatch = writeBatch(registeredCustomer);
+  const activeOfferChatRef = doc(
+    registeredCustomer,
+    'chats/offers_customer-1_not-admin',
+  );
+  cancelOfferBatch.set(activeOfferChatRef, {
+    productId: 'combined_offers_customer-1_not-admin',
+    productName: 'حساب مشتريات العروض',
+    chatType: 'offers',
+    buyerId: 'customer-1',
+    sellerId: 'not-admin',
+    participants: ['customer-1', 'not-admin'],
+    offerItems: [{
+      source: 'offer',
+      offerId: 'offer-1',
+      itemId: 'item-1',
+      itemName: 'Test offer item',
+      price: '100',
+      imagePaths: [],
+      reservedBy: 'customer-1',
+      status: 'Reserved',
+    }],
+    settlementBuyerConfirmed: false,
+    settlementSellerConfirmed: false,
+    settledOrders: [],
+  });
+  cancelOfferBatch.update(
+    doc(registeredCustomer, 'offers/offer-1/items/item-1'),
+    {
+      status: 'Available',
+      reservedBy: null,
+      reservedAt: null,
+      waitingUsers: [],
+    },
+  );
+  cancelOfferBatch.update(
+    doc(registeredCustomer, 'offers/offer-1/items/item-1/reservations/customer-1'),
+    { status: 'Cancelled', cancelledAt: serverTimestamp() },
+  );
+  cancelOfferBatch.update(activeOfferChatRef, {
+    offerItems: [{
+      source: 'offer',
+      offerId: 'offer-1',
+      itemId: 'item-1',
+      itemName: 'Test offer item',
+      price: '100',
+      imagePaths: [],
+      reservedBy: 'customer-1',
+      status: 'Cancelled',
+    }],
+    settlementBuyerConfirmed: false,
+    settlementSellerConfirmed: false,
+    updatedAt: serverTimestamp(),
+  });
+  cancelOfferBatch.set(
+    doc(
+      registeredCustomer,
+      'offers/offer-1/items/item-1/reservations/customer-1/events/cancel-event',
+    ),
+    {
+      type: 'cancelled',
+      status: 'Cancelled',
+      offerId: 'offer-1',
+      itemId: 'item-1',
+      userId: 'customer-1',
+      actorId: 'customer-1',
+      occurredAt: serverTimestamp(),
+    },
+  );
+  await assertSucceeds(cancelOfferBatch.commit());
+  await assertFails(
+    updateDoc(
+      doc(
+        registeredCustomer,
+        'offers/offer-1/items/item-1/reservations/customer-1/events/cancel-event',
+      ),
+      { type: 'forged' },
+    ),
+  );
+
   // A customer cannot decrement company stock without creating the
   // corresponding order and updating the buyer/seller printing chat.
   await assertFails(
