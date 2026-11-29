@@ -2154,12 +2154,15 @@ class ChatService {
             final offerSellerId = offerData?['sellerId'];
             final hasConsistentOfferOrder =
                 orderSnapshot?.exists == true &&
+                orderData?['orderId'] == 'offer_${offerId}_${itemId}' &&
                 orderData?['source'] == 'offer' &&
                 orderData?['offerId'] == offerId &&
                 orderData?['itemId'] == itemId &&
                 orderData?['chatId'] == chatId &&
                 orderData?['buyerId'] == currentBuyerId &&
-                orderData?['sellerId'] == offerSellerId;
+                orderData?['sellerId'] == offerSellerId &&
+                orderData?['itemName'] == sourceData?['name'] &&
+                orderData?['price'] == sourceData?['price'];
             final isSettledForBuyer = sourceData?['status'] == 'Sold' &&
                 sourceData?['soldTo'] == currentBuyerId &&
                 reservationData?['status'] == 'Settled' &&
