@@ -686,7 +686,7 @@ class ChatService {
         throw StateError('The reservation ledger does not match this cancellation.');
       }
       if (orderSnapshot.exists &&
-          (orderSnapshot.data()?['status'] != 'Reserved' ||
+          (ordinaryOrderSnapshot.data()?['status'] != 'Reserved' ||
               orderSnapshot.data()?['buyerId'] != buyerId ||
               orderSnapshot.data()?['sellerId'] != user.uid)) {
         throw StateError('The normalized order does not match this cancellation.');
@@ -763,7 +763,7 @@ class ChatService {
         'sellerId': user.uid,
         'chatId': chatId,
         'status': 'Cancelled',
-        if (!orderSnapshot.exists) 'createdAt': now,
+        if (!ordinaryOrderSnapshot.exists) 'createdAt': now,
         'updatedAt': now,
       }, SetOptions(merge: true));
       transaction.update(chatRef, {
