@@ -37,6 +37,23 @@ try {
       name: 'Test product',
       status: 'Available',
     });
+    await setDoc(doc(db, 'products/ledger-product'), {
+      sellerId: 'not-admin',
+      name: 'Ledger test product',
+      price: '250',
+      status: 'Available',
+      reservedBy: null,
+    });
+    await setDoc(doc(db, 'chats/products_customer-1_not-admin'), {
+      buyerId: 'customer-1',
+      sellerId: 'not-admin',
+      participants: ['customer-1', 'not-admin'],
+      chatType: 'ordinary',
+      offerItems: [],
+      settlementBuyerConfirmed: false,
+      settlementSellerConfirmed: false,
+      settledOrders: [],
+    });
     await setDoc(doc(db, 'products/legacy-anonymous-product'), {
       sellerId: 'anonymous-1',
       name: 'Legacy anonymous listing',
@@ -136,6 +153,116 @@ try {
   const registeredCustomer = env.authenticatedContext('customer-1', {
     firebase: { sign_in_provider: 'password' },
   }).firestore();
+
+  // Ordinary reservation ledger, normalized order, source product, and chat
+  // projection must be committed together.
+  const ledgerReservation = writeBatch(registeredCustomer);
+  const ledgerProductRef = doc(registeredCustomer, 'products/ledger-product');
+  const ledgerChatRef = doc(registeredCustomer, 'chats/products_customer-1_not-admin');
+  const ledgerReservationRef = doc(
+    registeredCustomer,
+    'products/ledger-product/reservations/customer-1',
+  );
+  const ledgerOrderRef = doc(
+    registeredCustomer,
+    'chats/products_customer-1_not-admin/orders/product_ledger-product',
+  );
+  const ledgerEventRef = doc(
+    registeredCustomer,
+    'products/ledger-product/reservations/customer-1/events/reserve-event',
+  );
+  const ledgerItem = {
+    source: 'product',
+    productId: 'ledger-product',
+    itemId: 'ledger-product',
+    itemName: 'Ledger test product',
+    price: '250',
+    imagePaths: [],
+    reservedBy: 'customer-1',
+    status: 'Reserved',
+  };
+  ledgerReservation.update(ledgerProductRef, {
+    status: 'Reserved',
+    reservedBy: 'customer-1',
+    reservedAt: serverTimestamp(),
+  });
+  ledgerReservation.update(ledgerChatRef, {
+    offerItems: [ledgerItem],
+    updatedAt: serverTimestamp(),
+  });
+  ledgerReservation.set(ledgerReservationRef, {
+    productId: 'ledger-product',
+    buyerId: 'customer-1',
+    sellerId: 'not-admin',
+    chatId: 'products_customer-1_not-admin',
+    status: 'Active',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  ledgerReservation.set(ledgerOrderRef, {
+    orderId: 'product_ledger-product',
+    source: 'product',
+    productId: 'ledger-product',
+    buyerId: 'customer-1',
+    sellerId: 'not-admin',
+    chatId: 'products_customer-1_not-admin',
+    itemName: 'Ledger test product',
+    price: '250',
+    imagePaths: [],
+    status: 'Reserved',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  ledgerReservation.set(ledgerEventRef, {
+    type: 'reserved',
+    status: 'Active',
+    productId: 'ledger-product',
+    buyerId: 'customer-1',
+    sellerId: 'not-admin',
+    actorId: 'customer-1',
+    actorRole: 'buyer',
+    occurredAt: serverTimestamp(),
+  });
+  await assertSucceeds(ledgerReservation.commit());
+
+  await assertFails(
+    updateDoc(ledgerEventRef, { status: 'Cancelled' }),
+  );
+  await assertFails(deleteDoc(ledgerEventRef));
+
+  const ledgerCancel = writeBatch(registeredCustomer);
+  ledgerCancel.update(ledgerProductRef, {
+    status: 'Available',
+    reservedBy: null,
+    reservedAt: null,
+    updatedAt: serverTimestamp(),
+  });
+  ledgerCancel.update(ledgerChatRef, {
+    offerItems: [{ ...ledgerItem, status: 'Cancelled' }],
+    updatedAt: serverTimestamp(),
+  });
+  ledgerCancel.update(ledgerReservationRef, {
+    status: 'Cancelled',
+    updatedAt: serverTimestamp(),
+  });
+  ledgerCancel.update(ledgerOrderRef, {
+    status: 'Cancelled',
+    updatedAt: serverTimestamp(),
+  });
+  ledgerCancel.set(doc(
+    registeredCustomer,
+    'products/ledger-product/reservations/customer-1/events/cancel-event',
+  ), {
+    type: 'cancelled',
+    status: 'Cancelled',
+    productId: 'ledger-product',
+    buyerId: 'customer-1',
+    sellerId: 'not-admin',
+    actorId: 'customer-1',
+    actorRole: 'buyer',
+    occurredAt: serverTimestamp(),
+  });
+  await assertSucceeds(ledgerCancel.commit());
 
   // Only the designated admin may publish or modify the official catalog marker.
   await assertFails(
