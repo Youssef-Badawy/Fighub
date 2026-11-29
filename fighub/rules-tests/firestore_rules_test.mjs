@@ -62,6 +62,12 @@ try {
       status: 'Reserved',
       reservedBy: 'customer-1',
     });
+    await setDoc(doc(db, 'products/reserved-delete-product'), {
+      sellerId: 'not-admin',
+      name: 'Reserved product must not be soft-deleted',
+      status: 'Reserved',
+      reservedBy: 'customer-1',
+    });
     await setDoc(doc(db, 'products/seller-editable'), {
       sellerId: 'not-admin',
       name: 'Seller editable product',
@@ -372,7 +378,7 @@ try {
     }),
   );
   await assertFails(
-    updateDoc(doc(regularSeller, 'products/reserved-product'), {
+    updateDoc(doc(regularSeller, 'products/reserved-delete-product'), {
       isDeleted: true,
       cleanupPending: true,
       deletedAt: new Date(),
