@@ -1348,7 +1348,22 @@ service cloud.firestore {
             /databases/$(database)/documents/products/$(request.resource.data.productId)/reservations/$(request.resource.data.buyerId)
           ).data;
         }
-        function validOrderProjection() {
+        function offerAfter() {
+          return getAfter(
+            /databases/$(database)/documents/offers/$(request.resource.data.offerId)
+          ).data;
+        }
+        function offerItemAfter() {
+          return getAfter(
+            /databases/$(database)/documents/offers/$(request.resource.data.offerId)/items/$(request.resource.data.itemId)
+          ).data;
+        }
+        function offerReservationAfter() {
+          return getAfter(
+            /databases/$(database)/documents/offers/$(request.resource.data.offerId)/items/$(request.resource.data.itemId)/reservations/$(request.resource.data.buyerId)
+          ).data;
+        }
+        function validProductOrderProjection() {
           return request.resource.data.orderId == orderId
                  && request.resource.data.source == 'product'
                  && request.resource.data.productId is string
@@ -1373,6 +1388,52 @@ service cloud.firestore {
                     == (request.resource.data.status in ['Reserved', 'Settled']
                         ? request.resource.data.buyerId : null);
         }
+        function validOfferOrderProjection() {
+          return request.resource.data.orderId == orderId
+                 && request.resource.data.source == 'offer'
+                 && request.resource.data.offerId is string
+                 && request.resource.data.itemId is string
+                 && orderId == 'offer_' + request.resource.data.offerId
+                    + '_' + request.resource.data.itemId
+                 && request.resource.data.chatId == chatId
+                 && request.resource.data.buyerId == getAfter(
+                   /databases/$(database)/documents/chats/$(chatId)
+                 ).data.buyerId
+                 && request.resource.data.sellerId == getAfter(
+                   /databases/$(database)/documents/chats/$(chatId)
+                 ).data.sellerId
+                 && offerAfter().sellerId == request.resource.data.sellerId
+                 && offerItemAfter().name == request.resource.data.itemName
+                 && offerItemAfter().price == request.resource.data.price
+                 && offerItemAfter().status
+                    == (request.resource.data.status == 'Reserved' ? 'Reserved' :
+                        request.resource.data.status == 'Cancelled' ? 'Available' : 'Sold')
+                 && offerItemAfter().reservedBy
+                    == (request.resource.data.status in ['Reserved', 'Settled']
+                        ? request.resource.data.buyerId : null)
+                 && offerReservationAfter().userId
+                    == request.resource.data.buyerId
+                 && offerReservationAfter().status
+                    == (request.resource.data.status == 'Reserved' ? 'Active' :
+                        request.resource.data.status == 'Cancelled' ? 'Cancelled' : 'Settled')
+                 && (
+                   request.resource.data.status != 'Cancelled'
+                   || offerReservationAfter().cancelledAt == request.time
+                 )
+                 && (
+                   request.resource.data.status != 'Settled'
+                   || (
+                     offerItemAfter().soldTo == request.resource.data.buyerId
+                     && offerItemAfter().soldAt == request.time
+                     && offerReservationAfter().settledAt == request.time
+                   )
+                 );
+        }
+        function validOrderProjection() {
+          return request.resource.data.source == 'product'
+                 ? validProductOrderProjection()
+                 : validOfferOrderProjection();
+        }
 
         allow read: if request.auth != null
                     && request.auth.token.firebase.sign_in_provider != 'anonymous'
@@ -1394,10 +1455,12 @@ service cloud.firestore {
                       && request.auth.uid in get(
                         /databases/$(database)/documents/chats/$(chatId)
                       ).data.participants
-                      && resource.data.source == 'product'
+                      && request.resource.data.source == resource.data.source
                       && request.resource.data.status in ['Reserved', 'Cancelled', 'Settled']
                       && request.resource.data.diff(resource.data)
-                         .affectedKeys().hasOnly(['status', 'updatedAt'])
+                         .affectedKeys().hasOnly([
+                           'status', 'itemName', 'price', 'imagePaths', 'updatedAt'
+                         ])
                       && request.resource.data.updatedAt == request.time
                       && validOrderProjection();
 
