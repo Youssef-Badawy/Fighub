@@ -301,3 +301,9 @@ Implementation acceptance criteria for the coordinated change:
   settlement, and immutable event/sale records.
 - Existing offer reservations and the 3D Printing atomic order flow remain compatible.
 
+### Latest reconciliation hardening (2026-11-29)
+
+- Reconciliation now rechecks both `Reserved` and legacy `Settled` chat projections against the authoritative source, per-buyer reservation ledger, and normalized order before retaining either state.
+- A legacy `Settled` projection that does not match a fully settled source/reservation/order pair is quarantined as `NeedsReview`; it is never trusted merely because the chat array says Settled.
+- Ordinary-product normalized order validation also checks the deterministic order ID and source-authoritative item name and price, in addition to buyer, seller, product, chat, and status.
+- This is a safety check, not an automatic historical backfill. It does not fabricate missing ledgers or sale records. Legacy records still require a separate admin-controlled report/backfill and review before legacy array writes can be disabled.
