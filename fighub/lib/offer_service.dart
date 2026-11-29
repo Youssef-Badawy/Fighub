@@ -400,7 +400,7 @@ class OfferService {
     required String offerId,
     required String itemId,
   }) async {
-    final uid = _uid;
+    final uid = _registeredUid;
 
     if (offerId.isEmpty || itemId.isEmpty) {
       throw ArgumentError('Offer ID and item ID are required.');
@@ -526,7 +526,7 @@ class OfferService {
     required String itemId,
   }) async {
     // Hidden offers block both new reservations and waitlist claims.
-    final uid = _uid;
+    final uid = _registeredUid;
 
     if (offerId.isEmpty || itemId.isEmpty) {
       throw ArgumentError('Offer ID and item ID are required.');
@@ -645,7 +645,7 @@ class OfferService {
     required String offerId,
     required String itemId,
   }) async {
-    final uid = _uid;
+    final uid = _registeredUid;
 
     final itemReference = _offers.doc(offerId).collection('items').doc(itemId);
 
