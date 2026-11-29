@@ -485,7 +485,7 @@ class ChatService {
           'price': sourcePrice,
           'imagePaths': images,
           'status': 'Reserved',
-          if (!ordinaryOrderSnapshot.exists) 'createdAt': now,
+          if (!orderSnapshot.exists) 'createdAt': now,
           'updatedAt': now,
         }, SetOptions(merge: true));
       }
