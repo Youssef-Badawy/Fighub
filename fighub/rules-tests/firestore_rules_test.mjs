@@ -167,6 +167,10 @@ try {
     registeredCustomer,
     'chats/products_customer-1_not-admin/orders/product_ledger-product',
   );
+  const ledgerSaleRef = doc(
+    registeredCustomer,
+    'chats/products_customer-1_not-admin/sales/product_ledger-product',
+  );
   const ledgerEventRef = doc(
     registeredCustomer,
     'products/ledger-product/reservations/customer-1/events/reserve-event',
@@ -348,7 +352,27 @@ try {
     actorRole: 'seller',
     occurredAt: serverTimestamp(),
   });
+  ledgerSettle.set(doc(
+    ledgerSeller,
+    'chats/products_customer-1_not-admin/sales/product_ledger-product',
+  ), {
+    saleId: 'product_ledger-product',
+    source: 'product',
+    productId: 'ledger-product',
+    orderId: 'product_ledger-product',
+    buyerId: 'customer-1',
+    sellerId: 'not-admin',
+    chatId: 'products_customer-1_not-admin',
+    itemName: 'Ledger test product',
+    price: '250',
+    imagePaths: [],
+    status: 'Settled',
+    soldAt: serverTimestamp(),
+    createdAt: serverTimestamp(),
+  });
   await assertSucceeds(ledgerSettle.commit());
+  await assertFails(updateDoc(ledgerSaleRef, { status: 'Cancelled' }));
+  await assertFails(deleteDoc(ledgerSaleRef));
 
   // Only the designated admin may publish or modify the official catalog marker.
   await assertFails(
