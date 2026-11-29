@@ -567,7 +567,6 @@ try {
       imagePaths: [],
       reservedBy: 'customer-1',
       status: 'Reserved',
-      orderId: 'product_print-order-1',
     }],
     settlementBuyerConfirmed: false,
     settlementSellerConfirmed: false,
