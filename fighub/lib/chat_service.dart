@@ -1303,6 +1303,7 @@ class ChatService {
       late DocumentReference<Map<String, dynamic>> offerSaleRef;
       late DocumentSnapshot<Map<String, dynamic>> offerOrderSnapshot;
       late DocumentReference<Map<String, dynamic>> offerOrderRef;
+      late DocumentReference<Map<String, dynamic>> offerOrderEventRef;
       late DocumentSnapshot<Map<String, dynamic>> sourceSnapshot;
       late DocumentSnapshot<Map<String, dynamic>> ordinaryReservationSnapshot;
       late DocumentSnapshot<Map<String, dynamic>> ordinaryOrderSnapshot;
@@ -1324,6 +1325,7 @@ class ChatService {
             offerItemRef.collection('reservations').doc(buyerId);
         final offerOrderId = 'offer_${offerId}_${itemId}';
         offerOrderRef = chatRef.collection('orders').doc(offerOrderId);
+        offerOrderEventRef = offerOrderRef.collection('events').doc();
         offerSaleRef = chatRef.collection('sales').doc(offerOrderId);
         offerSnapshot = await transaction.get(offerDocumentRef);
         sourceSnapshot = await transaction.get(offerItemRef);
@@ -1470,6 +1472,20 @@ class ChatService {
         } else {
           transaction.set(offerOrderRef, offerOrderData);
         }
+        transaction.set(offerOrderEventRef, {
+          'type': 'settled',
+          'orderId': 'offer_${selected['offerId']}_${selected['itemId']}',
+          'source': 'offer',
+          'offerId': selected['offerId'],
+          'itemId': selected['itemId'],
+          'buyerId': buyerId,
+          'sellerId': sellerId,
+          'chatId': chatId,
+          'status': 'Settled',
+          'actorId': user.uid,
+          'actorRole': 'seller',
+          'occurredAt': now,
+        });
         transaction.set(offerSaleRef, {
           'saleId': 'offer_${selected['offerId']}_${selected['itemId']}',
           'source': 'offer',
@@ -1601,6 +1617,7 @@ class ChatService {
       final offerRefs = <DocumentReference<Map<String, dynamic>>?>[];
       final reservationRefs = <DocumentReference<Map<String, dynamic>>?>[];
       final orderRefs = <DocumentReference<Map<String, dynamic>>?>[];
+      final orderEventRefs = <DocumentReference<Map<String, dynamic>>?>[];
       final eventRefs = <DocumentReference<Map<String, dynamic>>?>[];
       final saleRefs = <DocumentReference<Map<String, dynamic>>?>[];
       for (final item in activeItems) {
@@ -1616,7 +1633,10 @@ class ChatService {
           offerRefs.add(offerRef);
           sourceRefs.add(offerItemRef);
           reservationRefs.add(offerItemRef.collection('reservations').doc(buyerId));
-          orderRefs.add(chatRef.collection('orders').doc('offer_${offerId}_${itemId}'));
+          final offerOrderRef =
+              chatRef.collection('orders').doc('offer_${offerId}_${itemId}');
+          orderRefs.add(offerOrderRef);
+          orderEventRefs.add(offerOrderRef.collection('events').doc());
           eventRefs.add(null);
           saleRefs.add(chatRef.collection('sales').doc('offer_${offerId}_${itemId}'));
         } else {
@@ -1627,6 +1647,7 @@ class ChatService {
           sourceRefs.add(productRef);
           reservationRefs.add(reservationRef);
           orderRefs.add(chatRef.collection('orders').doc('product_$productId'));
+          orderEventRefs.add(null);
           eventRefs.add(reservationRef.collection('events').doc());
           saleRefs.add(chatRef.collection('sales').doc('product_$productId'));
         }
@@ -1790,6 +1811,20 @@ class ChatService {
               'updatedAt': now,
             });
           }
+          transaction.set(orderEventRefs[i]!, {
+            'type': 'settled',
+            'orderId': 'offer_${offerId}_${itemId}',
+            'source': 'offer',
+            'offerId': offerId,
+            'itemId': itemId,
+            'buyerId': buyerId,
+            'sellerId': sellerId,
+            'chatId': chatId,
+            'status': 'Settled',
+            'actorId': user.uid,
+            'actorRole': 'seller',
+            'occurredAt': now,
+          });
           transaction.set(saleRefs[i]!, {
             'saleId': 'offer_${offerId}_${itemId}',
             'source': 'offer',
