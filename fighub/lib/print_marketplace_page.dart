@@ -351,7 +351,12 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
   Widget _buildCategories() {
     return GridView.builder(
       padding: const EdgeInsets.all(16),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: .95),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        mainAxisExtent: 132,
+      ),
       itemCount: printCategories.length,
       itemBuilder: (context, index) {
         final item = printCategories[index];
@@ -361,8 +366,8 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
             onTap: () => setState(() => _selectedCategory = item['name'] as String),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Container(
-                width: 76,
-                height: 76,
+                width: 64,
+                height: 64,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -384,12 +389,21 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
                 ),
                 child: Icon(
                   _printCategoryIcons[item['name']] ?? Icons.category_outlined,
-                  size: 48,
+                  size: 40,
                   color: Theme.of(context).colorScheme.primary,
                 ),
               ),
-              const SizedBox(height: 10),
-              Text(item['name'] as String, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  item['name'] as String,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
             ]),
           ),
         );
