@@ -221,3 +221,53 @@ The UI can continue reading the legacy array while the normalized order reader
 is added; legacy arrays must not become writable by arbitrary participants once
 all supported writers have migrated.
 
+#### Additional transaction and validation gaps confirmed in implementation review
+
+The full current implementations expose several concrete integrity gaps that must be
+closed in the same migration slice:
+
+1. `ProductService.reserveProduct` transaction only changes the product document.
+   It does not create the chat, reservation ledger, normalized order, or lifecycle event.
+2. `ChatService.addReservedProductToChat` trusts caller-supplied name, price, and
+   image URLs. It does not read the source product or prove that the product is
+   currently Reserved by the authenticated buyer before writing the chat snapshot.
+3. `ProductService.cancelReservation` changes only the product status and reservation
+   fields. It does not cancel the matching chat item or record who cancelled it.
+4. `ChatService.cancelReservedProductBySeller` does atomically update product and
+   legacy chat snapshot, but it has no per-buyer reservation document and currently
+   does not reject the operation when the expected active chat item is missing.
+5. `ChatService.markOfferItemSold` validates ordinary product status, buyer, seller,
+   and copied item details, but does not validate an ordinary-product reservation
+   record. It writes the legacy `settledOrders` array rather than a separate immutable
+   sale record.
+6. `ChatService.finalizeSettlement` validates every source product before writing,
+   but ordinary product reservations still have no authoritative per-buyer record.
+   Offer reservations do have one. This asymmetry must be removed without changing
+   the existing offer reservation lifecycle.
+7. `ChatService.reconcileChatItems` currently considers an ordinary product active
+   based only on product status and `reservedBy`. Once the reservation ledger exists,
+   it must require a matching active ledger record and treat missing/contradictory
+   records as a quarantined legacy case rather than silently promoting a snapshot.
+8. The chat rules still allow either participant to replace `offerItems`; the seller
+   can append an arbitrary-shaped `settledOrders` list entry. Those permissions
+   cannot be safely narrowed until every client writer has moved to validated
+   reservation/order documents and legacy reads remain supported.
+
+Implementation acceptance criteria for the coordinated change:
+
+- All reads happen before writes inside each Firestore transaction.
+- A reserve operation verifies source ownership/status and atomically writes source,
+  per-buyer reservation, normalized order, lifecycle event, and temporary legacy
+  projection.
+- Buyer and seller cancellation both require an active reservation and atomically
+  update source, reservation, order, event, and projection.
+- Rebooking is a new lifecycle transition on the same stable reservation identity;
+  it cannot overwrite or erase prior immutable events.
+- Individual sale and batch settlement validate every active reservation and write
+  immutable sale records in the same transaction as source/order transitions.
+- Retries are idempotent; stale snapshots cannot resurrect Cancelled or Settled items.
+- Firestore Emulator tests cover unauthorized users, wrong buyer/seller, missing chat
+  item, duplicate reserve, cancellation, rebooking, individual sale, mixed/invalid
+  settlement, and immutable event/sale records.
+- Existing offer reservations and the 3D Printing atomic order flow remain compatible.
+
