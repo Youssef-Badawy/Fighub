@@ -986,6 +986,87 @@ try {
   );
   await assertSucceeds(offerRebookBatch.commit());
 
+  // The offer owner can cancel an active reservation only when the source
+  // item, buyer ledger, normalized order, immutable events, and chat projection
+  // all transition together.
+  const registeredOfferSeller = env.authenticatedContext('not-admin', {
+    firebase: { sign_in_provider: 'password' },
+  }).firestore();
+  const sellerCancelBatch = writeBatch(registeredOfferSeller);
+  sellerCancelBatch.update(
+    doc(registeredOfferSeller, 'offers/offer-1/items/item-1'),
+    { status: 'Available', reservedBy: null, reservedAt: null },
+  );
+  sellerCancelBatch.update(
+    doc(registeredOfferSeller, 'offers/offer-1/items/item-1/reservations/customer-1'),
+    { status: 'Cancelled', cancelledAt: serverTimestamp() },
+  );
+  sellerCancelBatch.update(
+    doc(registeredOfferSeller, 'chats/offers_customer-1_not-admin'),
+    {
+      offerItems: [
+        {
+          source: 'offer',
+          offerId: 'sale-offer',
+          itemId: 'sale-item',
+          itemName: 'Sale offer item',
+          price: '350',
+          imagePaths: [],
+          reservedBy: 'customer-1',
+          status: 'Reserved',
+        },
+        {
+          source: 'offer',
+          offerId: 'offer-1',
+          itemId: 'item-1',
+          itemName: 'Test offer item',
+          price: '100',
+          imagePaths: [],
+          reservedBy: 'customer-1',
+          status: 'Cancelled',
+        },
+      ],
+      settlementBuyerConfirmed: false,
+      settlementSellerConfirmed: false,
+      updatedAt: serverTimestamp(),
+    },
+  );
+  sellerCancelBatch.update(
+    doc(registeredOfferSeller, 'chats/offers_customer-1_not-admin/orders/offer_offer-1_item-1'),
+    { status: 'Cancelled', updatedAt: serverTimestamp() },
+  );
+  sellerCancelBatch.set(
+    doc(registeredOfferSeller, 'offers/offer-1/items/item-1/reservations/customer-1/events/seller-cancel-event'),
+    {
+      type: 'cancelled',
+      status: 'Cancelled',
+      offerId: 'offer-1',
+      itemId: 'item-1',
+      userId: 'customer-1',
+      actorId: 'not-admin',
+      actorRole: 'seller',
+      occurredAt: serverTimestamp(),
+    },
+  );
+  sellerCancelBatch.set(
+    doc(registeredOfferSeller, 'chats/offers_customer-1_not-admin/orders/offer_offer-1_item-1/events/seller-cancel-event'),
+    {
+      orderId: 'offer_offer-1_item-1',
+      source: 'offer',
+      offerId: 'offer-1',
+      itemId: 'item-1',
+      buyerId: 'customer-1',
+      sellerId: 'not-admin',
+      chatId: 'offers_customer-1_not-admin',
+      type: 'cancelled',
+      status: 'Cancelled',
+      actorId: 'not-admin',
+      actorRole: 'seller',
+      occurredAt: serverTimestamp(),
+    },
+  );
+  await assertSucceeds(sellerCancelBatch.commit());
+
   // A customer cannot decrement company stock without creating the
   // corresponding order and updating the buyer/seller printing chat.
   await assertFails(
