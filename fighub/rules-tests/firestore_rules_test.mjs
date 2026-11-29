@@ -616,6 +616,93 @@ try {
   });
   await assertSucceeds(printPurchaseBatch.commit());
 
+  // Printing orders share the same authoritative settlement and immutable
+  // sale-record lifecycle as ordinary products.
+  const printingSeller = env.authenticatedContext('not-admin', {
+    firebase: { sign_in_provider: 'password' },
+  }).firestore();
+  const printingItem = {
+    source: 'product',
+    productId: 'print-order-1',
+    itemId: 'print-order-1',
+    itemName: 'Test print',
+    price: '200',
+    imagePaths: [],
+    reservedBy: 'customer-1',
+    status: 'Settled',
+    soldTo: 'customer-1',
+  };
+  const printingSaleRef = doc(
+    printingSeller,
+    'chats/printing_customer-1_not-admin/sales/product_print-order-1',
+  );
+  const printingSettlement = writeBatch(printingSeller);
+  printingSettlement.update(doc(printingSeller, 'products/print-order-1'), {
+    status: 'Sold',
+    soldTo: 'customer-1',
+    soldAt: serverTimestamp(),
+  });
+  printingSettlement.update(doc(
+    printingSeller,
+    'products/print-order-1/reservations/customer-1',
+  ), {
+    status: 'Settled',
+    updatedAt: serverTimestamp(),
+  });
+  printingSettlement.update(doc(
+    printingSeller,
+    'chats/printing_customer-1_not-admin/orders/product_print-order-1',
+  ), {
+    status: 'Settled',
+    updatedAt: serverTimestamp(),
+  });
+  printingSettlement.update(doc(
+    printingSeller,
+    'chats/printing_customer-1_not-admin',
+  ), {
+    offerItems: [printingItem],
+    settledOrders: [{
+      items: [printingItem],
+      buyerId: 'customer-1',
+      sellerId: 'not-admin',
+      chatType: 'printing',
+    }],
+    settlementBuyerConfirmed: false,
+    settlementSellerConfirmed: false,
+    updatedAt: serverTimestamp(),
+  });
+  printingSettlement.set(doc(
+    printingSeller,
+    'products/print-order-1/reservations/customer-1/events/settle-event',
+  ), {
+    type: 'settled',
+    status: 'Settled',
+    productId: 'print-order-1',
+    buyerId: 'customer-1',
+    sellerId: 'not-admin',
+    actorId: 'not-admin',
+    actorRole: 'seller',
+    occurredAt: serverTimestamp(),
+  });
+  printingSettlement.set(printingSaleRef, {
+    saleId: 'product_print-order-1',
+    source: 'product',
+    productId: 'print-order-1',
+    orderId: 'product_print-order-1',
+    buyerId: 'customer-1',
+    sellerId: 'not-admin',
+    chatId: 'printing_customer-1_not-admin',
+    itemName: 'Test print',
+    price: '200',
+    imagePaths: [],
+    status: 'Settled',
+    soldAt: serverTimestamp(),
+    createdAt: serverTimestamp(),
+  });
+  await assertSucceeds(printingSettlement.commit());
+  await assertFails(updateDoc(printingSaleRef, { status: 'Cancelled' }));
+  await assertFails(deleteDoc(printingSaleRef));
+
   const anonymousCustomer = env.authenticatedContext('anonymous-1', {
     firebase: { sign_in_provider: 'anonymous' },
   }).firestore();
