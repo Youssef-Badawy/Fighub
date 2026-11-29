@@ -465,6 +465,53 @@ try {
     }),
   );
 
+  // Offer reservation and its immutable lifecycle event must commit together.
+  const offerReserveBatch = writeBatch(registeredCustomer);
+  offerReserveBatch.update(
+    doc(registeredCustomer, 'offers/offer-1/items/item-1'),
+    {
+      status: 'Reserved',
+      reservedBy: 'customer-1',
+      reservedAt: serverTimestamp(),
+      waitingUsers: [],
+    },
+  );
+  offerReserveBatch.set(
+    doc(registeredCustomer, 'offers/offer-1/items/item-1/reservations/customer-1'),
+    {
+      userId: 'customer-1',
+      offerId: 'offer-1',
+      itemId: 'item-1',
+      status: 'Active',
+      createdAt: serverTimestamp(),
+      cancelledAt: null,
+    },
+  );
+  offerReserveBatch.set(
+    doc(registeredCustomer, 'offers/offer-1/items/item-1/reservations/customer-1/events/reserve-event'),
+    {
+      type: 'reserved',
+      status: 'Active',
+      offerId: 'offer-1',
+      itemId: 'item-1',
+      userId: 'customer-1',
+      actorId: 'customer-1',
+      occurredAt: serverTimestamp(),
+    },
+  );
+  await assertSucceeds(offerReserveBatch.commit());
+  await assertFails(
+    updateDoc(
+      doc(registeredCustomer, 'offers/offer-1/items/item-1/reservations/customer-1/events/reserve-event'),
+      { type: 'forged' },
+    ),
+  );
+  await assertFails(
+    deleteDoc(
+      doc(registeredCustomer, 'offers/offer-1/items/item-1/reservations/customer-1/events/reserve-event'),
+    ),
+  );
+
   // A customer cannot decrement company stock without creating the
   // corresponding order and updating the buyer/seller printing chat.
   await assertFails(
