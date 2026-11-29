@@ -1350,10 +1350,10 @@ class ChatService {
           throw StateError('The reservation ledger and normalized order are inconsistent.');
         }
         if (ledgerExists &&
-            (reservationSnapshot.data()?['status'] != 'Active' ||
-                reservationSnapshot.data()?['buyerId'] != buyerId ||
-                reservationSnapshot.data()?['sellerId'] != sellerId ||
-                reservationSnapshot.data()?['productId'] !=
+            (reservationSnapshot!.data()?['status'] != 'Active' ||
+                reservationSnapshot!.data()?['buyerId'] != buyerId ||
+                reservationSnapshot!.data()?['sellerId'] != sellerId ||
+                reservationSnapshot!.data()?['productId'] !=
                     (selected['productId'] as String? ?? itemId) ||
                 orderSnapshot.data()?['status'] != 'Reserved')) {
           throw StateError('The ordinary reservation is no longer active.');
@@ -1387,7 +1387,7 @@ class ChatService {
           'soldTo': buyerId,
           'soldAt': FieldValue.serverTimestamp(),
         });
-        transaction.update(reservationRef!, {
+        transaction.update(reservationRef, {
           'status': 'Settled',
           'settledAt': FieldValue.serverTimestamp(),
         });
@@ -1398,7 +1398,7 @@ class ChatService {
           'soldTo': buyerId,
           'soldAt': now,
         });
-        final ledgerExists = reservationSnapshot.exists == true;
+        final ledgerExists = reservationSnapshot!.exists == true;
         final productId = selected['productId'] as String? ?? itemId;
         transaction.set(reservationRef, {
           'productId': productId,
@@ -1430,7 +1430,7 @@ class ChatService {
           'price': selected['price'],
           'imagePaths': selected['imagePaths'] ?? <String>[],
           'status': 'Settled',
-          if (orderSnapshot.exists != true) 'createdAt': now,
+          if (orderSnapshot!.exists != true) 'createdAt': now,
           'updatedAt': now,
         }, SetOptions(merge: true));
       }
