@@ -1287,6 +1287,9 @@ class ChatService {
       DocumentSnapshot<Map<String, dynamic>>? offerSnapshot;
       late DocumentSnapshot<Map<String, dynamic>> sourceSnapshot;
       DocumentSnapshot<Map<String, dynamic>>? reservationSnapshot;
+      DocumentReference<Map<String, dynamic>>? orderRef;
+      DocumentReference<Map<String, dynamic>>? eventRef;
+      DocumentSnapshot<Map<String, dynamic>>? orderSnapshot;
 
       if (itemSource == 'offer') {
         final offerId = selected['offerId'] as String? ?? '';
@@ -1306,6 +1309,11 @@ class ChatService {
         }
         productRef = _firestore.collection('products').doc(productId);
         sourceSnapshot = await transaction.get(productRef);
+        reservationRef = productRef.collection('reservations').doc(buyerId);
+        orderRef = chatRef.collection('orders').doc('product_$productId');
+        reservationSnapshot = await transaction.get(reservationRef);
+        orderSnapshot = await transaction.get(orderRef);
+        eventRef = reservationRef.collection('events').doc();
       } else {
         throw StateError('Unsupported reserved item type.');
       }
@@ -1332,8 +1340,24 @@ class ChatService {
             reservation['status'] != 'Active') {
           throw StateError('The offer reservation is no longer active.');
         }
-      } else if (sourceData['sellerId'] != sellerId) {
-        throw StateError('This product does not belong to the chat seller.');
+      } else {
+        if (sourceData['sellerId'] != sellerId) {
+          throw StateError('This product does not belong to the chat seller.');
+        }
+        final ledgerExists = reservationSnapshot?.exists == true;
+        final orderExists = orderSnapshot?.exists == true;
+        if (ledgerExists != orderExists) {
+          throw StateError('The reservation ledger and normalized order are inconsistent.');
+        }
+        if (ledgerExists &&
+            (reservationSnapshot?.data()?['status'] != 'Active' ||
+                reservationSnapshot?.data()?['buyerId'] != buyerId ||
+                reservationSnapshot?.data()?['sellerId'] != sellerId ||
+                reservationSnapshot?.data()?['productId'] !=
+                    (selected['productId'] as String? ?? itemId) ||
+                orderSnapshot?.data()?['status'] != 'Reserved')) {
+          throw StateError('The ordinary reservation is no longer active.');
+        }
       }
 
       if (!_matchesAuthoritativeItemDetails(selected, sourceData)) {
@@ -1368,11 +1392,47 @@ class ChatService {
           'settledAt': FieldValue.serverTimestamp(),
         });
       } else {
+        final now = FieldValue.serverTimestamp();
         transaction.update(productRef!, {
           'status': 'Sold',
           'soldTo': buyerId,
-          'soldAt': FieldValue.serverTimestamp(),
+          'soldAt': now,
         });
+        final ledgerExists = reservationSnapshot?.exists == true;
+        final productId = selected['productId'] as String? ?? itemId;
+        transaction.set(reservationRef!, {
+          'productId': productId,
+          'buyerId': buyerId,
+          'sellerId': sellerId,
+          'chatId': chatId,
+          'status': 'Settled',
+          if (!ledgerExists) 'createdAt': now,
+          'updatedAt': now,
+        }, SetOptions(merge: true));
+        transaction.set(eventRef!, {
+          'type': ledgerExists ? 'settled' : 'legacy_settled',
+          'status': 'Settled',
+          'productId': productId,
+          'buyerId': buyerId,
+          'sellerId': sellerId,
+          'actorId': user.uid,
+          'actorRole': 'seller',
+          'occurredAt': now,
+        });
+        transaction.set(orderRef!, {
+          'orderId': 'product_$productId',
+          'source': 'product',
+          'productId': productId,
+          'buyerId': buyerId,
+          'sellerId': sellerId,
+          'chatId': chatId,
+          'itemName': selected['itemName'],
+          'price': selected['price'],
+          'imagePaths': selected['imagePaths'] ?? <String>[],
+          'status': 'Settled',
+          if (orderSnapshot?.exists != true) 'createdAt': now,
+          'updatedAt': now,
+        }, SetOptions(merge: true));
       }
 
       transaction.update(chatRef, {
