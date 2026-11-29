@@ -1044,6 +1044,160 @@ class OfferService {
     });
   }
 
+  /// Allows the offer owner to cancel an active buyer reservation.
+  /// Source item, buyer reservation, chat projection, normalized order, and
+  /// immutable lifecycle events are committed together.
+  Future<void> cancelReservationBySeller({
+    required String offerId,
+    required String itemId,
+  }) async {
+    final sellerId = _registeredUid;
+    if (offerId.isEmpty || itemId.isEmpty) {
+      throw ArgumentError('Offer ID and item ID are required.');
+    }
+
+    final offerRef = _offers.doc(offerId);
+    final itemRef = offerRef.collection('items').doc(itemId);
+    String? buyerId;
+    String? itemName;
+
+    await _firestore.runTransaction<void>((transaction) async {
+      final offerSnapshot = await transaction.get(offerRef);
+      final itemSnapshot = await transaction.get(itemRef);
+      if (!offerSnapshot.exists || !itemSnapshot.exists) {
+        throw StateError('Offer item not found.');
+      }
+      final offerData = offerSnapshot.data() ?? {};
+      final itemData = itemSnapshot.data() ?? {};
+      if (offerData['sellerId'] != sellerId) {
+        throw StateError('Only the offer owner can cancel this reservation.');
+      }
+      if (itemData['status'] != 'Reserved' ||
+          itemData['reservedBy'] is! String ||
+          (itemData['reservedBy'] as String).isEmpty) {
+        throw StateError('There is no active reservation to cancel.');
+      }
+
+      final reservedBuyerId = itemData['reservedBy'] as String;
+      final reservationRef =
+          itemRef.collection('reservations').doc(reservedBuyerId);
+      final reservationSnapshot = await transaction.get(reservationRef);
+      if (!reservationSnapshot.exists ||
+          reservationSnapshot.data()?['status'] != 'Active' ||
+          reservationSnapshot.data()?['userId'] != reservedBuyerId) {
+        throw StateError('The buyer reservation is inconsistent.');
+      }
+
+      final chatId = 'offers_${reservedBuyerId}_${sellerId}';
+      final chatRef = _firestore.collection('chats').doc(chatId);
+      final orderId = 'offer_${offerId}_${itemId}';
+      final orderRef = chatRef.collection('orders').doc(orderId);
+      final chatSnapshot = await transaction.get(chatRef);
+      final orderSnapshot = await transaction.get(orderRef);
+      if (!chatSnapshot.exists || !orderSnapshot.exists) {
+        throw StateError('The offer purchase chat or normalized order is missing.');
+      }
+
+      final chatData = chatSnapshot.data() ?? {};
+      final participants = chatData['participants'];
+      if (chatData['chatType'] != 'offers' ||
+          chatData['buyerId'] != reservedBuyerId ||
+          chatData['sellerId'] != sellerId ||
+          participants is! List ||
+          !participants.contains(reservedBuyerId) ||
+          !participants.contains(sellerId)) {
+        throw StateError('Offer chat participants do not match the reservation.');
+      }
+      final orderData = orderSnapshot.data() ?? {};
+      if (orderData['orderId'] != orderId ||
+          orderData['source'] != 'offer' ||
+          orderData['offerId'] != offerId ||
+          orderData['itemId'] != itemId ||
+          orderData['buyerId'] != reservedBuyerId ||
+          orderData['sellerId'] != sellerId ||
+          orderData['chatId'] != chatId ||
+          orderData['status'] != 'Reserved') {
+        throw StateError('The normalized offer order is inconsistent.');
+      }
+
+      final rawItems = chatData['offerItems'];
+      final chatItems = rawItems is List
+          ? rawItems.whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item)).toList()
+          : <Map<String, dynamic>>[];
+      final itemIndex = chatItems.indexWhere((item) =>
+          item['source'] == 'offer' &&
+          item['offerId'] == offerId &&
+          item['itemId'] == itemId &&
+          item['reservedBy'] == reservedBuyerId &&
+          item['status'] == 'Reserved');
+      if (itemIndex < 0) {
+        throw StateError('The active offer is missing from its purchase chat.');
+      }
+      chatItems[itemIndex]['status'] = 'Cancelled';
+
+      final reservationEventRef = reservationRef.collection('events').doc();
+      final orderEventRef = orderRef.collection('events').doc();
+      final now = FieldValue.serverTimestamp();
+
+      transaction.update(itemRef, {
+        'status': 'Available',
+        'reservedBy': null,
+        'reservedAt': null,
+      });
+      transaction.update(reservationRef, {
+        'status': 'Cancelled',
+        'cancelledAt': now,
+      });
+      transaction.set(reservationEventRef, {
+        'type': 'cancelled',
+        'status': 'Cancelled',
+        'offerId': offerId,
+        'itemId': itemId,
+        'userId': reservedBuyerId,
+        'actorId': sellerId,
+        'actorRole': 'seller',
+        'occurredAt': now,
+      });
+      transaction.update(orderRef, {
+        'status': 'Cancelled',
+        'updatedAt': now,
+      });
+      transaction.set(orderEventRef, {
+        'type': 'cancelled',
+        'orderId': orderId,
+        'source': 'offer',
+        'offerId': offerId,
+        'itemId': itemId,
+        'buyerId': reservedBuyerId,
+        'sellerId': sellerId,
+        'chatId': chatId,
+        'status': 'Cancelled',
+        'actorId': sellerId,
+        'actorRole': 'seller',
+        'occurredAt': now,
+      });
+      transaction.update(chatRef, {
+        'offerItems': chatItems,
+        'settlementBuyerConfirmed': false,
+        'settlementSellerConfirmed': false,
+        'updatedAt': now,
+        'lastMessage': 'ألغى البائع حجز قطعة من العرض وأصبحت متاحة مرة أخرى',
+      });
+      buyerId = reservedBuyerId;
+      itemName = itemData['name']?.toString() ?? 'قطعة من العرض';
+    });
+
+    if (buyerId != null) {
+      await ChatService().notifyOfferReservationCancelled(
+        buyerId: buyerId!,
+        offerId: offerId,
+        itemName: itemName ?? 'قطعة من العرض',
+        chatId: 'offers_${buyerId}_${sellerId}',
+      );
+    }
+  }
+
   bool isOfferActive(Offer offer) {
     final scheduledAt = offer.scheduledAt;
 
