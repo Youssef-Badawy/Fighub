@@ -181,8 +181,16 @@ service cloud.firestore {
                  && request.resource.data.buyerId == buyerId
                  && request.resource.data.sellerId is string
                  && request.resource.data.chatId is string
-                 && request.resource.data.chatId
-                    == 'products_' + buyerId + '_' + request.resource.data.sellerId
+                 && (
+                   request.resource.data.chatId
+                     == 'products_' + buyerId + '_' + request.resource.data.sellerId
+                   || (
+                     productAfter().productType == 'print_order'
+                     && request.resource.data.chatId
+                        == 'printing_' + buyerId + '_' + request.resource.data.sellerId
+                     && chatAfter().chatType == 'printing'
+                   )
+                 )
                  && productAfter().sellerId == request.resource.data.sellerId
                  && productAfter().reservedBy
                     == (request.resource.data.status in ['Active', 'Settled']
