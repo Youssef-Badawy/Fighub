@@ -155,6 +155,119 @@ service cloud.firestore {
                     && request.auth.token.firebase.sign_in_provider != 'anonymous'
                     && resource.data.sellerId == request.auth.uid
                     && resource.data.get('status', 'Available') == 'Available';
+
+      // Authoritative ordinary-product reservation ledger. The product,
+      // reservation, normalized chat order, and chat projection must agree
+      // in the same atomic write.
+      match /reservations/{buyerId} {
+        function productAfter() {
+          return getAfter(
+            /databases/$(database)/documents/products/$(productId)
+          ).data;
+        }
+        function chatAfter() {
+          return getAfter(
+            /databases/$(database)/documents/chats/$(request.resource.data.chatId)
+          ).data;
+        }
+        function orderAfter() {
+          return getAfter(
+            /databases/$(database)/documents/chats/$(request.resource.data.chatId)/orders/product_$(productId)
+          ).data;
+        }
+        function validReservationTransition() {
+          return request.resource.data.productId == productId
+                 && request.resource.data.buyerId == buyerId
+                 && request.resource.data.sellerId is string
+                 && request.resource.data.chatId is string
+                 && request.resource.data.chatId
+                    == 'ordinary_' + buyerId + '_' + request.resource.data.sellerId
+                 && productAfter().sellerId == request.resource.data.sellerId
+                 && productAfter().reservedBy
+                    == (request.resource.data.status == 'Active' ? buyerId : null)
+                 && productAfter().status
+                    == (request.resource.data.status == 'Active' ? 'Reserved' : 'Available')
+                 && existsAfter(
+                   /databases/$(database)/documents/chats/$(request.resource.data.chatId)
+                 )
+                 && buyerId in chatAfter().participants
+                 && request.resource.data.sellerId in chatAfter().participants
+                 && chatAfter().buyerId == buyerId
+                 && chatAfter().sellerId == request.resource.data.sellerId
+                 && orderAfter().productId == productId
+                 && orderAfter().buyerId == buyerId
+                 && orderAfter().sellerId == request.resource.data.sellerId
+                 && orderAfter().status == request.resource.data.status;
+        }
+
+        allow read: if request.auth != null
+                    && request.auth.token.firebase.sign_in_provider != 'anonymous'
+                    && (request.auth.uid == buyerId
+                        || request.auth.uid == resource.data.sellerId);
+
+        allow create: if request.auth != null
+                      && request.auth.token.firebase.sign_in_provider != 'anonymous'
+                      && request.resource.data.status in ['Active', 'Cancelled']
+                      && request.resource.data.createdAt == request.time
+                      && request.resource.data.updatedAt == request.time
+                      && validReservationTransition()
+                      && (
+                        (request.resource.data.status == 'Active'
+                         && request.auth.uid == buyerId)
+                        || request.auth.uid == request.resource.data.sellerId
+                        || request.auth.uid == buyerId
+                      );
+
+        allow update: if request.auth != null
+                      && request.auth.token.firebase.sign_in_provider != 'anonymous'
+                      && request.resource.data.diff(resource.data)
+                         .affectedKeys().hasOnly(['status', 'updatedAt'])
+                      && request.resource.data.updatedAt == request.time
+                      && resource.data.productId == productId
+                      && resource.data.buyerId == buyerId
+                      && resource.data.status in ['Active', 'Cancelled']
+                      && request.resource.data.status in ['Active', 'Cancelled']
+                      && validReservationTransition()
+                      && (
+                        request.auth.uid == buyerId
+                        || request.auth.uid == resource.data.sellerId
+                      );
+
+        allow delete: if false;
+
+        match /events/{eventId} {
+          allow read: if request.auth != null
+                      && request.auth.token.firebase.sign_in_provider != 'anonymous'
+                      && (request.auth.uid == buyerId
+                          || request.auth.uid == get(
+                            /databases/$(database)/documents/products/$(productId)/reservations/$(buyerId)
+                          ).data.sellerId);
+
+          allow create: if request.auth != null
+                        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+                        && request.resource.data.productId == productId
+                        && request.resource.data.buyerId == buyerId
+                        && request.resource.data.actorId == request.auth.uid
+                        && request.resource.data.actorRole in ['buyer', 'seller']
+                        && request.resource.data.status in ['Active', 'Cancelled']
+                        && request.resource.data.occurredAt == request.time
+                        && getAfter(
+                          /databases/$(database)/documents/products/$(productId)/reservations/$(buyerId)
+                        ).data.status == request.resource.data.status
+                        && (
+                          (request.resource.data.actorRole == 'buyer'
+                           && request.auth.uid == buyerId)
+                          || (
+                            request.resource.data.actorRole == 'seller'
+                            && request.auth.uid == getAfter(
+                              /databases/$(database)/documents/products/$(productId)/reservations/$(buyerId)
+                            ).data.sellerId
+                          )
+                        );
+
+          allow update, delete: if false;
+        }
+      }
     }
 
     match /app_config/{configId} {
@@ -1027,6 +1140,73 @@ service cloud.firestore {
                     );
 
       allow delete: if false;
+
+      // Normalized read model for ordinary product orders. Status must match
+      // both the source product and its authoritative reservation document.
+      match /orders/{orderId} {
+        function sourceProductAfter() {
+          return getAfter(
+            /databases/$(database)/documents/products/$(request.resource.data.productId)
+          ).data;
+        }
+        function reservationAfter() {
+          return getAfter(
+            /databases/$(database)/documents/products/$(request.resource.data.productId)/reservations/$(request.resource.data.buyerId)
+          ).data;
+        }
+        function validOrderProjection() {
+          return request.resource.data.orderId == orderId
+                 && request.resource.data.source == 'product'
+                 && request.resource.data.productId is string
+                 && request.resource.data.buyerId == resource.data.get('buyerId', request.resource.data.buyerId)
+                 && request.resource.data.sellerId == resource.data.get('sellerId', request.resource.data.sellerId)
+                 && request.resource.data.chatId == chatId
+                 && request.resource.data.buyerId == getAfter(
+                   /databases/$(database)/documents/chats/$(chatId)
+                 ).data.buyerId
+                 && request.resource.data.sellerId == getAfter(
+                   /databases/$(database)/documents/chats/$(chatId)
+                 ).data.sellerId
+                 && sourceProductAfter().sellerId == request.resource.data.sellerId
+                 && reservationAfter().buyerId == request.resource.data.buyerId
+                 && reservationAfter().sellerId == request.resource.data.sellerId
+                 && reservationAfter().chatId == chatId
+                 && reservationAfter().status == request.resource.data.status
+                 && sourceProductAfter().status
+                    == (request.resource.data.status == 'Active' ? 'Reserved' :
+                        request.resource.data.status == 'Reserved' ? 'Reserved' : 'Available')
+                 && sourceProductAfter().reservedBy
+                    == (request.resource.data.status in ['Active', 'Reserved']
+                        ? request.resource.data.buyerId : null);
+        }
+
+        allow read: if request.auth != null
+                    && request.auth.token.firebase.sign_in_provider != 'anonymous'
+                    && request.auth.uid in get(
+                      /databases/$(database)/documents/chats/$(chatId)
+                    ).data.participants;
+
+        allow create: if request.auth != null
+                      && request.auth.token.firebase.sign_in_provider != 'anonymous'
+                      && request.auth.uid in get(
+                        /databases/$(database)/documents/chats/$(chatId)
+                      ).data.participants
+                      && request.resource.data.status == 'Reserved'
+                      && validOrderProjection();
+
+        allow update: if request.auth != null
+                      && request.auth.token.firebase.sign_in_provider != 'anonymous'
+                      && request.auth.uid in get(
+                        /databases/$(database)/documents/chats/$(chatId)
+                      ).data.participants
+                      && resource.data.source == 'product'
+                      && request.resource.data.status in ['Reserved', 'Cancelled']
+                      && request.resource.data.diff(resource.data)
+                         .affectedKeys().hasOnly(['status', 'updatedAt'])
+                      && validOrderProjection();
+
+        allow delete: if false;
+      }
 
       match /messages/{messageId} {
 
