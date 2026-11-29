@@ -1252,6 +1252,64 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // Immutable ordinary-product sale record. A sale can only be created
+      // alongside the matching source, reservation, and order settlement.
+      match /sales/{saleId} {
+        function saleProductAfter() {
+          return getAfter(
+            /databases/$(database)/documents/products/$(request.resource.data.productId)
+          ).data;
+        }
+        function saleReservationAfter() {
+          return getAfter(
+            /databases/$(database)/documents/products/$(request.resource.data.productId)/reservations/$(request.resource.data.buyerId)
+          ).data;
+        }
+        function saleOrderAfter() {
+          return getAfter(
+            /databases/$(database)/documents/chats/$(chatId)/orders/$(request.resource.data.orderId)
+          ).data;
+        }
+
+        allow read: if request.auth != null
+                    && request.auth.token.firebase.sign_in_provider != 'anonymous'
+                    && request.auth.uid in get(
+                      /databases/$(database)/documents/chats/$(chatId)
+                    ).data.participants;
+
+        allow create: if request.auth != null
+                      && request.auth.token.firebase.sign_in_provider != 'anonymous'
+                      && request.auth.uid == get(
+                        /databases/$(database)/documents/chats/$(chatId)
+                      ).data.sellerId
+                      && request.resource.data.keys().hasOnly([
+                        'saleId', 'source', 'productId', 'orderId',
+                        'buyerId', 'sellerId', 'chatId', 'itemName',
+                        'price', 'imagePaths', 'status', 'soldAt', 'createdAt'
+                      ])
+                      && request.resource.data.saleId == saleId
+                      && request.resource.data.source == 'product'
+                      && request.resource.data.productId is string
+                      && request.resource.data.orderId
+                         == 'product_' + request.resource.data.productId
+                      && saleProductAfter().status == 'Sold'
+                      && saleProductAfter().sellerId == request.resource.data.sellerId
+                      && saleProductAfter().soldTo == request.resource.data.buyerId
+                      && saleReservationAfter().status == 'Settled'
+                      && saleReservationAfter().buyerId == request.resource.data.buyerId
+                      && saleReservationAfter().sellerId == request.resource.data.sellerId
+                      && saleReservationAfter().chatId == chatId
+                      && saleOrderAfter().status == 'Settled'
+                      && saleOrderAfter().buyerId == request.resource.data.buyerId
+                      && saleOrderAfter().sellerId == request.resource.data.sellerId
+                      && request.resource.data.chatId == chatId
+                      && request.resource.data.status == 'Settled'
+                      && request.resource.data.soldAt == request.time
+                      && request.resource.data.createdAt == request.time;
+
+        allow update, delete: if false;
+      }
+
       match /messages/{messageId} {
 
         allow read: if request.auth != null
