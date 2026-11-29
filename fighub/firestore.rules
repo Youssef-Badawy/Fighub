@@ -879,9 +879,20 @@ service cloud.firestore {
                             (
                               request.resource.data.status == 'Cancelled'
                               && reservationAfter().status == 'Cancelled'
-                              && itemAfter().status == 'Available'
-                              && itemAfter().reservedBy == null
-                              && request.resource.data.type == 'cancelled'
+                              && (
+                                (
+                                  itemAfter().status == 'Available'
+                                  && itemAfter().reservedBy == null
+                                  && request.resource.data.type == 'cancelled'
+                                )
+                                ||
+                                (
+                                  itemAfter().status == 'Reserved'
+                                  && itemAfter().reservedBy != reservationId
+                                  && !(reservationId in itemAfter().waitingUsers)
+                                  && request.resource.data.type == 'waitlist_cancelled'
+                                )
+                              )
                             )
                           );
 
