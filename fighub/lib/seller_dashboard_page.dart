@@ -100,7 +100,16 @@ class _SellerDashboardPageState
     });
 
     try {
-      if (status == 'Sold' && previousStatus == 'Reserved') {
+      if (status == 'Available' && previousStatus == 'Reserved') {
+        final buyerId = product.reservedBy;
+        if (buyerId == null || buyerId.isEmpty) {
+          throw StateError('الحجز لا يحتوي على مشتري صالح.');
+        }
+        await ChatService().cancelReservedProductBySeller(
+          productId: product.id!,
+          buyerId: buyerId,
+        );
+      } else if (status == 'Sold' && previousStatus == 'Reserved') {
         final buyerId = product.reservedBy;
         if (buyerId == null || buyerId.isEmpty) {
           throw StateError('الحجز لا يحتوي على مشتري صالح.');
