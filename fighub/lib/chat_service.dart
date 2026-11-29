@@ -2187,7 +2187,6 @@ class ChatService {
                 reservationData?['offerId'] == offerId &&
                 reservationData?['itemId'] == itemId &&
                 hasConsistentOfferOrder &&
-                hasConsistentLedgerAndOrder &&
                 orderData?['status'] == 'Settled' &&
                 saleSnapshot?.exists == true &&
                 saleData?['saleId'] == 'offer_${offerId}_${itemId}' &&
