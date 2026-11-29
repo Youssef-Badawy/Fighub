@@ -32,6 +32,8 @@ class _ChatPageState extends State<ChatPage> {
   final ChatService _chatService = ChatService();
   late final Stream<Map<String, dynamic>?> _chatStream;
   late final Stream<Map<String, dynamic>?> _partnerStream;
+  late final Stream<List<Map<String, dynamic>>> _ordersStream;
+  late final Stream<List<Map<String, dynamic>>> _salesStream;
   late Stream<List<Map<String, dynamic>>> _messagesStream;
   final ScrollController _messagesScrollController = ScrollController();
   int _messageLimit = 50;
@@ -65,6 +67,8 @@ class _ChatPageState extends State<ChatPage> {
     // Stable stream identities prevent Firestore resubscriptions on local rebuilds.
     _chatStream = _chatService.watchChat(widget.chatId);
     _partnerStream = _chatService.watchChatPartner(widget.chatId);
+    _ordersStream = _chatService.watchChatOrders(widget.chatId);
+    _salesStream = _chatService.watchChatSales(widget.chatId);
     _messagesStream = _chatService.watchMessages(
       widget.chatId,
       limit: _messageLimit,
@@ -402,14 +406,19 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
-  Future<void> _showShippingForm(Map<String, dynamic> chatData) async {
+  Future<void> _showShippingForm(
+    Map<String, dynamic> chatData, {
+    List<Map<String, dynamic>>? normalizedOrders,
+  }) async {
     final isArabic = AppLocalizations.of(context).isArabic;
     final currentUserId = _chatService.currentUserId;
     if (currentUserId == null || currentUserId != chatData['sellerId']) {
       return;
     }
 
-    final rawItems = chatData['offerItems'];
+    final rawItems = normalizedOrders != null && normalizedOrders.isNotEmpty
+        ? normalizedOrders
+        : chatData['offerItems'];
     final reservedItems = <Map<String, dynamic>>[];
     final seenItemKeys = <String>{};
 
@@ -1029,20 +1038,47 @@ class _ChatPageState extends State<ChatPage> {
       ),
       body: Column(
         children: [
-          StreamBuilder<Map<String, dynamic>?>(
-            stream: _chatStream,
-            builder: (context, chatSnapshot) {
-              final chatData = chatSnapshot.data ?? {};
-
-              final rawOfferItems = chatData['offerItems'];
-
-              final offerItems = rawOfferItems is List
-                  ? rawOfferItems
-                        .whereType<Map>()
-                        .map((item) => Map<String, dynamic>.from(item))
-                        .where((item) => item['status'] != 'Cancelled')
-                        .toList()
-                  : <Map<String, dynamic>>[];
+          StreamBuilder<List<Map<String, dynamic>>>(
+            stream: _ordersStream,
+            builder: (context, orderSnapshot) {
+              final normalizedOrders = orderSnapshot.data ?? const [];
+              return StreamBuilder<Map<String, dynamic>?>(
+                stream: _chatStream,
+                builder: (context, chatSnapshot) {
+                  final chatData = chatSnapshot.data ?? {};
+                  final rawOfferItems = chatData['offerItems'];
+                  final legacyItems = rawOfferItems is List
+                      ? rawOfferItems
+                          .whereType<Map>()
+                          .map((item) => Map<String, dynamic>.from(item))
+                          .where((item) => item['status'] != 'Cancelled')
+                          .toList()
+                      : <Map<String, dynamic>>[];
+                  final legacyReviewKeys = legacyItems
+                      .where((item) => item['status'] == 'NeedsReview')
+                      .map((item) => item['source'] == 'offer'
+                          ? 'offer:${item['offerId']}:${item['itemId']}'
+                          : 'product:${item['productId'] ?? item['itemId']}')
+                      .toSet();
+                  final normalizedItems = normalizedOrders
+                      .where((order) => order['status'] != 'Cancelled')
+                      .map((order) {
+                        final item = <String, dynamic>{
+                          ...order,
+                          'reservedBy': order['buyerId'],
+                        };
+                        final key = order['source'] == 'offer'
+                            ? 'offer:${order['offerId']}:${order['itemId']}'
+                            : 'product:${order['productId'] ?? order['itemId']}';
+                        if (legacyReviewKeys.contains(key)) {
+                          item['status'] = 'NeedsReview';
+                        }
+                        return item;
+                      })
+                      .toList();
+                  final offerItems = normalizedItems.isNotEmpty
+                      ? normalizedItems
+                      : legacyItems;
 
               if (offerItems.isEmpty) {
                 final productId = (chatData['productId'] ?? '').toString();
@@ -1086,7 +1122,10 @@ class _ChatPageState extends State<ChatPage> {
                               ? Alignment.centerRight
                               : Alignment.centerLeft,
                           child: FilledButton.icon(
-                            onPressed: () => _showShippingForm(chatData),
+                            onPressed: () => _showShippingForm(
+                              chatData,
+                              normalizedOrders: normalizedItems,
+                            ),
                             icon: const Icon(Icons.local_shipping_outlined),
                             label: Text(
                               isArabic
@@ -1132,7 +1171,10 @@ class _ChatPageState extends State<ChatPage> {
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: FilledButton.icon(
-                            onPressed: () => _showShippingForm(chatData),
+                            onPressed: () => _showShippingForm(
+                              chatData,
+                              normalizedOrders: normalizedItems,
+                            ),
                             icon: const Icon(Icons.local_shipping_outlined),
                             label: Text(isArabic ? 'إرسال البيانات للشحن' : 'Send shipping details'),
                           ),
@@ -1327,6 +1369,8 @@ class _ChatPageState extends State<ChatPage> {
                     ),
                   ],
                 ),
+              );
+                },
               );
             },
           ),
