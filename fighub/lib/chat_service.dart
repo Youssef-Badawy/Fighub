@@ -473,7 +473,7 @@ class ChatService {
         });
       }
       if (!orderSnapshot.exists ||
-          orderSnapshot.data()?['status'] != 'Reserved') {
+          ordinaryOrderSnapshot.data()?['status'] != 'Reserved') {
         transaction.set(orderRef, {
           'orderId': orderId,
           'source': 'product',
@@ -485,7 +485,7 @@ class ChatService {
           'price': sourcePrice,
           'imagePaths': images,
           'status': 'Reserved',
-          if (!orderSnapshot.exists) 'createdAt': now,
+          if (!ordinaryOrderSnapshot.exists) 'createdAt': now,
           'updatedAt': now,
         }, SetOptions(merge: true));
       }
@@ -1280,18 +1280,11 @@ class ChatService {
       }
 
       final itemSource = selected['source'];
-      DocumentReference<Map<String, dynamic>>? offerRef;
-      DocumentReference<Map<String, dynamic>>? offerItemRef;
-      DocumentReference<Map<String, dynamic>>? reservationRef;
-      DocumentReference<Map<String, dynamic>>? productRef;
-      DocumentSnapshot<Map<String, dynamic>>? offerSnapshot;
+      late DocumentReference<Map<String, dynamic>> offerItemRef;
+      late DocumentReference<Map<String, dynamic>> offerReservationRef;
+      late DocumentSnapshot<Map<String, dynamic>> offerSnapshot;
+      late DocumentSnapshot<Map<String, dynamic>> offerReservationSnapshot;
       late DocumentSnapshot<Map<String, dynamic>> sourceSnapshot;
-      DocumentSnapshot<Map<String, dynamic>>? reservationSnapshot;
-      DocumentReference<Map<String, dynamic>>? orderRef;
-      DocumentReference<Map<String, dynamic>>? eventRef;
-      DocumentReference<Map<String, dynamic>>? saleRef;
-      DocumentSnapshot<Map<String, dynamic>>? orderSnapshot;
-      DocumentSnapshot<Map<String, dynamic>>? saleSnapshot;
       late DocumentSnapshot<Map<String, dynamic>> ordinaryReservationSnapshot;
       late DocumentSnapshot<Map<String, dynamic>> ordinaryOrderSnapshot;
       late DocumentSnapshot<Map<String, dynamic>> ordinarySaleSnapshot;
@@ -1306,12 +1299,13 @@ class ChatService {
         if (offerId.isEmpty) {
           throw StateError('Offer item information is incomplete.');
         }
-        offerRef = _firestore.collection('offers').doc(offerId);
-        offerItemRef = offerRef.collection('items').doc(itemId);
-        reservationRef = offerItemRef.collection('reservations').doc(buyerId);
-        offerSnapshot = await transaction.get(offerRef);
+        final offerDocumentRef = _firestore.collection('offers').doc(offerId);
+        offerItemRef = offerDocumentRef.collection('items').doc(itemId);
+        offerReservationRef =
+            offerItemRef.collection('reservations').doc(buyerId);
+        offerSnapshot = await transaction.get(offerDocumentRef);
         sourceSnapshot = await transaction.get(offerItemRef);
-        reservationSnapshot = await transaction.get(reservationRef);
+        offerReservationSnapshot = await transaction.get(offerReservationRef);
       } else if (itemSource == 'product') {
         final productId = selected['productId'] as String? ?? itemId;
         if (productId.isEmpty) {
@@ -1327,23 +1321,16 @@ class ChatService {
             chatRef.collection('sales').doc('product_$productId');
         final eventDocumentRef =
             reservationDocumentRef.collection('events').doc();
-        productRef = productDocumentRef;
         sourceSnapshot = await transaction.get(productDocumentRef);
-        reservationRef = reservationDocumentRef;
-        orderRef = orderDocumentRef;
-        saleRef = saleDocumentRef;
-        reservationSnapshot = await transaction.get(reservationDocumentRef);
-        orderSnapshot = await transaction.get(orderDocumentRef);
-        saleSnapshot = await transaction.get(saleDocumentRef);
         ordinaryProductRef = productDocumentRef;
         ordinaryReservationRef = reservationDocumentRef;
         ordinaryOrderRef = orderDocumentRef;
         ordinarySaleRef = saleDocumentRef;
         ordinaryEventRef = eventDocumentRef;
-        ordinaryReservationSnapshot = reservationSnapshot;
-        ordinaryOrderSnapshot = orderSnapshot;
-        ordinarySaleSnapshot = saleSnapshot;
-        eventRef = eventDocumentRef;
+        ordinaryReservationSnapshot =
+            await transaction.get(reservationDocumentRef);
+        ordinaryOrderSnapshot = await transaction.get(orderDocumentRef);
+        ordinarySaleSnapshot = await transaction.get(saleDocumentRef);
       } else {
         throw StateError('Unsupported reserved item type.');
       }
@@ -1359,17 +1346,13 @@ class ChatService {
       }
 
       if (itemSource == 'offer') {
-        if (offerSnapshot == null ||
-            !offerSnapshot.exists ||
+        if (!offerSnapshot.exists ||
             offerSnapshot.data()?['sellerId'] != sellerId) {
           throw StateError('This offer does not belong to the chat seller.');
         }
-        final offerReservationSnapshot = reservationSnapshot;
-        if (offerReservationSnapshot == null) {
-          throw StateError('The offer reservation is missing.');
-        }
         final reservation = offerReservationSnapshot.data();
-        if (reservation['userId'] != buyerId ||
+        if (reservation == null ||
+            reservation['userId'] != buyerId ||
             reservation['status'] != 'Active') {
           throw StateError('The offer reservation is no longer active.');
         }
@@ -1415,18 +1398,12 @@ class ChatService {
       });
 
       if (itemSource == 'offer') {
-        final settledOfferItemRef = offerItemRef;
-        final settledOfferReservationRef = reservationRef;
-        if (settledOfferItemRef == null ||
-            settledOfferReservationRef == null) {
-          throw StateError('Offer settlement references are incomplete.');
-        }
-        transaction.update(settledOfferItemRef, {
+        transaction.update(offerItemRef, {
           'status': 'Sold',
           'soldTo': buyerId,
           'soldAt': FieldValue.serverTimestamp(),
         });
-        transaction.update(settledOfferReservationRef, {
+        transaction.update(offerReservationRef, {
           'status': 'Settled',
           'settledAt': FieldValue.serverTimestamp(),
         });
