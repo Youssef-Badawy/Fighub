@@ -16,6 +16,72 @@ import 'auth_guard.dart';
 import 'chat_service.dart';
 import 'cloudinary_service.dart';
 
+
+String? _chatItemIdentity(Map<String, dynamic> item) {
+  final source = (item['source'] ?? '').toString();
+  if (source == 'offer') {
+    final offerId = (item['offerId'] ?? '').toString();
+    final itemId = (item['itemId'] ?? '').toString();
+    if (offerId.isNotEmpty && itemId.isNotEmpty) {
+      return 'offer:$offerId:$itemId';
+    }
+  }
+
+  final productId = (item['productId'] ??
+          item['sourcePrintProductId'] ??
+          item['itemId'] ??
+          '')
+      .toString();
+  if (productId.isNotEmpty) {
+    return '${source.isEmpty ? 'product' : source}:$productId';
+  }
+
+  final saleId = (item['saleId'] ?? item['orderId'] ?? item['id'] ?? '')
+      .toString();
+  return saleId.isEmpty ? null : 'record:$saleId';
+}
+
+/// Prefer normalized records, but retain legacy-only items during migration.
+/// A legacy NeedsReview marker must continue to quarantine its matching item.
+List<Map<String, dynamic>> _mergeChatItems({
+  required List<Map<String, dynamic>> normalized,
+  required List<Map<String, dynamic>> legacy,
+}) {
+  final merged = <Map<String, dynamic>>[];
+  final indexes = <String, int>{};
+
+  for (final item in normalized) {
+    final copy = Map<String, dynamic>.from(item);
+    final key = _chatItemIdentity(copy);
+    if (key == null || indexes.containsKey(key)) {
+      merged.add(copy);
+      continue;
+    }
+    indexes[key] = merged.length;
+    merged.add(copy);
+  }
+
+  for (final item in legacy) {
+    final copy = Map<String, dynamic>.from(item);
+    final key = _chatItemIdentity(copy);
+    final existingIndex = key == null ? null : indexes[key];
+    if (existingIndex == null) {
+      if (key != null) indexes[key] = merged.length;
+      merged.add(copy);
+      continue;
+    }
+
+    if (copy['status'] == 'NeedsReview') {
+      merged[existingIndex] = {
+        ...merged[existingIndex],
+        'status': 'NeedsReview',
+      };
+    }
+  }
+
+  return merged;
+}
+
 class ChatPage extends StatefulWidget {
   final String chatId;
   final String productName;
@@ -1076,9 +1142,10 @@ class _ChatPageState extends State<ChatPage> {
                         return item;
                       })
                       .toList();
-                  final offerItems = normalizedItems.isNotEmpty
-                      ? normalizedItems
-                      : legacyItems;
+                  final offerItems = _mergeChatItems(
+                    normalized: normalizedItems,
+                    legacy: legacyItems,
+                  );
 
               if (offerItems.isEmpty) {
                 final productId = (chatData['productId'] ?? '').toString();
@@ -1124,7 +1191,7 @@ class _ChatPageState extends State<ChatPage> {
                           child: FilledButton.icon(
                             onPressed: () => _showShippingForm(
                               chatData,
-                              normalizedOrders: normalizedItems,
+                              normalizedOrders: offerItems,
                             ),
                             icon: const Icon(Icons.local_shipping_outlined),
                             label: Text(
@@ -1410,15 +1477,20 @@ class _ChatPageState extends State<ChatPage> {
                           item['status'] != 'Settled')
                       .toList()
                   : <Map<String, dynamic>>[];
-              final items = normalizedOrders.isNotEmpty
-                  ? normalizedOrders
-                      .where((order) => order['status'] == 'Reserved')
-                      .map((order) => <String, dynamic>{
-                            ...order,
-                            'reservedBy': order['buyerId'],
-                          })
-                      .toList()
-                  : legacyItems;
+              final normalizedActiveItems = normalizedOrders
+                  .where((order) => order['status'] == 'Reserved')
+                  .map((order) => <String, dynamic>{
+                        ...order,
+                        'reservedBy': order['buyerId'],
+                      })
+                  .toList();
+              final legacyActiveItems = legacyItems
+                  .where((item) => item['status'] == 'Reserved')
+                  .toList();
+              final items = _mergeChatItems(
+                normalized: normalizedActiveItems,
+                legacy: legacyActiveItems,
+              );
 
               double total = 0;
               for (final item in items) {
@@ -1441,14 +1513,16 @@ class _ChatPageState extends State<ChatPage> {
                   }
                 }
               }
-              final soldItems = normalizedSales.isNotEmpty
-                  ? normalizedSales
-                      .map((sale) => <String, dynamic>{
-                            ...sale,
-                            'itemName': sale['itemName'] ?? sale['name'],
-                          })
-                      .toList()
-                  : legacySoldItems;
+              final normalizedSoldItems = normalizedSales
+                  .map((sale) => <String, dynamic>{
+                        ...sale,
+                        'itemName': sale['itemName'] ?? sale['name'],
+                      })
+                  .toList();
+              final soldItems = _mergeChatItems(
+                normalized: normalizedSoldItems,
+                legacy: legacySoldItems,
+              );
 
               if (items.isEmpty && soldItems.isEmpty) {
                 return const SizedBox.shrink();
