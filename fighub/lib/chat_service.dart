@@ -2381,6 +2381,44 @@ class ChatService {
         .map((snapshot) => snapshot.exists ? snapshot.data() : null);
   }
 
+  /// Streams the authoritative normalized order projection for a chat.
+  /// Legacy chat arrays remain a UI fallback until old records are backfilled.
+  Stream<List<Map<String, dynamic>>> watchChatOrders(String chatId) {
+    if (chatId.isEmpty) return Stream.value(const []);
+    return _firestore
+        .collection('chats')
+        .doc(chatId)
+        .collection('orders')
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((document) => {
+                    'id': document.id,
+                    ...document.data(),
+                  })
+              .toList(),
+        );
+  }
+
+  /// Streams immutable sale snapshots independently of the legacy
+  /// settledOrders compatibility array.
+  Stream<List<Map<String, dynamic>>> watchChatSales(String chatId) {
+    if (chatId.isEmpty) return Stream.value(const []);
+    return _firestore
+        .collection('chats')
+        .doc(chatId)
+        .collection('sales')
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((document) => {
+                    'id': document.id,
+                    ...document.data(),
+                  })
+              .toList(),
+        );
+  }
+
   Future<void> sendMessage({
     required String chatId,
     required String text,
