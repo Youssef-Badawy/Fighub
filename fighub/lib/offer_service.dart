@@ -572,6 +572,7 @@ class OfferService {
       final orderId = 'offer_${offerId}_${itemId}';
       final orderReference = chatReference.collection('orders').doc(orderId);
       final orderSnapshot = await transaction.get(orderReference);
+      final orderEventReference = orderReference.collection('events').doc();
       final chatProjection = _buildOfferChatProjection(
         chatSnapshot: chatSnapshot,
         chatId: chatId,
@@ -623,6 +624,20 @@ class OfferService {
         orderProjection,
         SetOptions(merge: true),
       );
+      transaction.set(orderEventReference, {
+        'type': orderSnapshot.exists ? 'rebooked' : 'reserved',
+        'orderId': orderId,
+        'source': 'offer',
+        'offerId': offerId,
+        'itemId': itemId,
+        'buyerId': uid,
+        'sellerId': sellerId,
+        'chatId': chatId,
+        'status': 'Reserved',
+        'actorId': uid,
+        'actorRole': 'buyer',
+        'occurredAt': FieldValue.serverTimestamp(),
+      });
     });
 
     if (notificationSellerId != null) {
@@ -711,6 +726,7 @@ class OfferService {
       final orderId = 'offer_${offerId}_${itemId}';
       final orderReference = chatReference.collection('orders').doc(orderId);
       final orderSnapshot = await transaction.get(orderReference);
+      final orderEventReference = orderReference.collection('events').doc();
       final chatProjection = _buildOfferChatProjection(
         chatSnapshot: chatSnapshot,
         chatId: chatId,
@@ -758,6 +774,20 @@ class OfferService {
         orderProjection,
         SetOptions(merge: true),
       );
+      transaction.set(orderEventReference, {
+        'type': 'claimed',
+        'orderId': orderId,
+        'source': 'offer',
+        'offerId': offerId,
+        'itemId': itemId,
+        'buyerId': uid,
+        'sellerId': sellerId,
+        'chatId': chatId,
+        'status': 'Reserved',
+        'actorId': uid,
+        'actorRole': 'buyer',
+        'occurredAt': FieldValue.serverTimestamp(),
+      });
     });
 
     if (notificationSellerId != null) {
@@ -896,6 +926,7 @@ class OfferService {
       final orderId = 'offer_${offerId}_${itemId}';
       final orderReference = chatReference.collection('orders').doc(orderId);
       final orderSnapshot = await transaction.get(orderReference);
+      final orderEventReference = orderReference.collection('events').doc();
       List<Map<String, dynamic>>? updatedChatItems;
 
       if (!chatSnapshot.exists) {
@@ -988,6 +1019,20 @@ class OfferService {
           'updatedAt': FieldValue.serverTimestamp(),
         });
       }
+      transaction.set(orderEventReference, {
+        'type': 'cancelled',
+        'orderId': orderId,
+        'source': 'offer',
+        'offerId': offerId,
+        'itemId': itemId,
+        'buyerId': uid,
+        'sellerId': sellerId,
+        'chatId': chatId,
+        'status': 'Cancelled',
+        'actorId': uid,
+        'actorRole': 'buyer',
+        'occurredAt': FieldValue.serverTimestamp(),
+      });
       if (updatedChatItems != null) {
         transaction.update(chatReference, {
           'offerItems': updatedChatItems,
