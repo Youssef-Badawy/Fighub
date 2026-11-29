@@ -1284,6 +1284,8 @@ class ChatService {
       late DocumentReference<Map<String, dynamic>> offerReservationRef;
       late DocumentSnapshot<Map<String, dynamic>> offerSnapshot;
       late DocumentSnapshot<Map<String, dynamic>> offerReservationSnapshot;
+      late DocumentSnapshot<Map<String, dynamic>> offerSaleSnapshot;
+      late DocumentReference<Map<String, dynamic>> offerSaleRef;
       late DocumentSnapshot<Map<String, dynamic>> sourceSnapshot;
       late DocumentSnapshot<Map<String, dynamic>> ordinaryReservationSnapshot;
       late DocumentSnapshot<Map<String, dynamic>> ordinaryOrderSnapshot;
@@ -1303,9 +1305,11 @@ class ChatService {
         offerItemRef = offerDocumentRef.collection('items').doc(itemId);
         offerReservationRef =
             offerItemRef.collection('reservations').doc(buyerId);
+        offerSaleRef = chatRef.collection('sales').doc('offer_${offerId}_${itemId}');
         offerSnapshot = await transaction.get(offerDocumentRef);
         sourceSnapshot = await transaction.get(offerItemRef);
         offerReservationSnapshot = await transaction.get(offerReservationRef);
+        offerSaleSnapshot = await transaction.get(offerSaleRef);
       } else if (itemSource == 'product') {
         final productId = selected['productId'] as String? ?? itemId;
         if (productId.isEmpty) {
@@ -1356,6 +1360,9 @@ class ChatService {
             reservation['status'] != 'Active') {
           throw StateError('The offer reservation is no longer active.');
         }
+        if (offerSaleSnapshot.exists) {
+          throw StateError('A sale record already exists for this offer item.');
+        }
       } else {
         if (sourceData['sellerId'] != sellerId) {
           throw StateError('This product does not belong to the chat seller.');
@@ -1398,14 +1405,30 @@ class ChatService {
       });
 
       if (itemSource == 'offer') {
+        final now = FieldValue.serverTimestamp();
         transaction.update(offerItemRef, {
           'status': 'Sold',
           'soldTo': buyerId,
-          'soldAt': FieldValue.serverTimestamp(),
+          'soldAt': now,
         });
         transaction.update(offerReservationRef, {
           'status': 'Settled',
-          'settledAt': FieldValue.serverTimestamp(),
+          'settledAt': now,
+        });
+        transaction.set(offerSaleRef, {
+          'saleId': 'offer_${selected['offerId']}_${selected['itemId']}',
+          'source': 'offer',
+          'offerId': selected['offerId'],
+          'itemId': selected['itemId'],
+          'buyerId': buyerId,
+          'sellerId': sellerId,
+          'chatId': chatId,
+          'itemName': selected['itemName'],
+          'price': selected['price'],
+          'imagePaths': selected['imagePaths'] ?? <String>[],
+          'status': 'Settled',
+          'soldAt': now,
+          'createdAt': now,
         });
       } else {
         final now = FieldValue.serverTimestamp();
@@ -1540,7 +1563,7 @@ class ChatService {
           reservationRefs.add(offerItemRef.collection('reservations').doc(buyerId));
           orderRefs.add(null);
           eventRefs.add(null);
-          saleRefs.add(null);
+          saleRefs.add(chatRef.collection('sales').doc('offer_${offerId}_${itemId}'));
         } else {
           final productId = item['productId'] as String? ?? itemId;
           final productRef = _firestore.collection('products').doc(productId);
@@ -1614,6 +1637,9 @@ class ChatService {
               reservationData?['userId'] != buyerId) {
             throw StateError('An offer reservation is no longer active.');
           }
+          if (saleSnapshots[i]?.exists == true) {
+            throw StateError('A sale record already exists for an offer reservation.');
+          }
         } else {
           final orderSnapshot = orderSnapshots[i];
           final ledgerExists = reservationSnapshot?.exists == true;
@@ -1667,6 +1693,24 @@ class ChatService {
           transaction.update(reservationRef!, {
             'status': 'Settled',
             'settledAt': now,
+          });
+          final item = activeItems[i];
+          final offerId = item['offerId'] as String;
+          final itemId = item['itemId'] as String;
+          transaction.set(saleRefs[i]!, {
+            'saleId': 'offer_${offerId}_${itemId}',
+            'source': 'offer',
+            'offerId': offerId,
+            'itemId': itemId,
+            'buyerId': buyerId,
+            'sellerId': sellerId,
+            'chatId': chatId,
+            'itemName': item['itemName'],
+            'price': item['price'],
+            'imagePaths': item['imagePaths'] ?? <String>[],
+            'status': 'Settled',
+            'soldAt': now,
+            'createdAt': now,
           });
         } else {
           final ledgerExists = reservationSnapshots[i]?.exists == true;
