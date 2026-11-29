@@ -808,6 +808,68 @@ service cloud.firestore {
                           ).data.get('isDeleted', false) == true
                           || resource.data.status == 'Cancelled'
                         );
+
+          // Append-only lifecycle history for each buyer's offer reservation.
+          match /events/{eventId} {
+            function reservationAfter() {
+              return getAfter(
+                /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)/reservations/$(reservationId)
+              ).data;
+            }
+            function itemAfter() {
+              return getAfter(
+                /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+              ).data;
+            }
+
+            allow read: if request.auth != null
+                        && (
+                          request.auth.uid == reservationId
+                          || get(
+                            /databases/$(database)/documents/offers/$(offerId)
+                          ).data.sellerId == request.auth.uid
+                        );
+
+            allow create: if request.auth != null
+                          && request.auth.token.firebase.sign_in_provider != 'anonymous'
+                          && request.auth.uid == reservationId
+                          && request.resource.data.keys().hasOnly([
+                            'type', 'status', 'offerId', 'itemId',
+                            'userId', 'actorId', 'occurredAt'
+                          ])
+                          && request.resource.data.offerId == offerId
+                          && request.resource.data.itemId == itemId
+                          && request.resource.data.userId == reservationId
+                          && request.resource.data.actorId == request.auth.uid
+                          && request.resource.data.occurredAt == request.time
+                          && (
+                            (
+                              request.resource.data.status == 'Active'
+                              && reservationAfter().status == 'Active'
+                              && itemAfter().status == 'Reserved'
+                              && itemAfter().reservedBy == reservationId
+                              && request.resource.data.type in ['reserved', 'claimed']
+                            )
+                            ||
+                            (
+                              request.resource.data.status == 'Waiting'
+                              && reservationAfter().status == 'Waiting'
+                              && itemAfter().status == 'Reserved'
+                              && reservationId in itemAfter().waitingUsers
+                              && request.resource.data.type == 'waitlisted'
+                            )
+                            ||
+                            (
+                              request.resource.data.status == 'Cancelled'
+                              && reservationAfter().status == 'Cancelled'
+                              && itemAfter().status == 'Available'
+                              && itemAfter().reservedBy == null
+                              && request.resource.data.type == 'cancelled'
+                            )
+                          );
+
+            allow update, delete: if false;
+          }
         }
       }
     }
