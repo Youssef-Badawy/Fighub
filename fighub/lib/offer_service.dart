@@ -509,6 +509,8 @@ class OfferService {
     final eventCollection = reservationReference.collection('events');
     final waitingEventRef = eventCollection.doc();
     final reservedEventRef = eventCollection.doc();
+    String? notificationSellerId;
+    var notificationItemName = 'قطعة من العرض';
 
     await _firestore.runTransaction((transaction) async {
       final offerSnapshot = await transaction.get(_offers.doc(offerId));
@@ -587,6 +589,8 @@ class OfferService {
       if (sellerId.isEmpty || sellerId == uid) {
         throw StateError('Invalid offer seller.');
       }
+      notificationSellerId = sellerId;
+      notificationItemName = itemData['name']?.toString() ?? notificationItemName;
       final chatId = 'offers_${uid}_${sellerId}';
       final chatReference = _firestore.collection('chats').doc(chatId);
       final chatSnapshot = await transaction.get(chatReference);
@@ -627,6 +631,15 @@ class OfferService {
         transaction.set(chatReference, chatProjection);
       }
     });
+
+    if (notificationSellerId != null) {
+      await ChatService().notifyOfferReservation(
+        sellerId: notificationSellerId!,
+        offerId: offerId,
+        itemName: notificationItemName,
+        chatId: 'offers_${uid}_${notificationSellerId}',
+      );
+    }
   }
 
   Future<void> claimWaitingReservation({
@@ -646,6 +659,8 @@ class OfferService {
         .collection('reservations')
         .doc(uid);
     final eventRef = reservationReference.collection('events').doc();
+    String? notificationSellerId;
+    var notificationItemName = 'قطعة من العرض';
 
     await _firestore.runTransaction((transaction) async {
       final offerSnapshot = await transaction.get(_offers.doc(offerId));
@@ -695,6 +710,8 @@ class OfferService {
       if (sellerId.isEmpty || sellerId == uid) {
         throw StateError('Invalid offer seller.');
       }
+      notificationSellerId = sellerId;
+      notificationItemName = itemData['name']?.toString() ?? notificationItemName;
       final chatId = 'offers_${uid}_${sellerId}';
       final chatReference = _firestore.collection('chats').doc(chatId);
       final chatSnapshot = await transaction.get(chatReference);
@@ -731,6 +748,15 @@ class OfferService {
         transaction.set(chatReference, chatProjection);
       }
     });
+
+    if (notificationSellerId != null) {
+      await ChatService().notifyOfferReservation(
+        sellerId: notificationSellerId!,
+        offerId: offerId,
+        itemName: notificationItemName,
+        chatId: 'offers_${uid}_${notificationSellerId}',
+      );
+    }
   }
 
   Stream<List<Map<String, dynamic>>> watchItemReservations({
