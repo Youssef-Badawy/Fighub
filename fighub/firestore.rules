@@ -215,8 +215,13 @@ service cloud.firestore {
                       && (
                         (request.resource.data.status == 'Active'
                          && request.auth.uid == buyerId)
-                        || request.auth.uid == request.resource.data.sellerId
-                        || request.auth.uid == buyerId
+                        || (
+                          request.resource.data.status == 'Cancelled'
+                          && (
+                            request.auth.uid == buyerId
+                            || request.auth.uid == request.resource.data.sellerId
+                          )
+                        )
                       );
 
         allow update: if request.auth != null
@@ -230,8 +235,19 @@ service cloud.firestore {
                       && request.resource.data.status in ['Active', 'Cancelled']
                       && validReservationTransition()
                       && (
-                        request.auth.uid == buyerId
-                        || request.auth.uid == resource.data.sellerId
+                        (
+                          resource.data.status == 'Cancelled'
+                          && request.resource.data.status == 'Active'
+                          && request.auth.uid == buyerId
+                        )
+                        || (
+                          resource.data.status == 'Active'
+                          && request.resource.data.status == 'Cancelled'
+                          && (
+                            request.auth.uid == buyerId
+                            || request.auth.uid == resource.data.sellerId
+                          )
+                        )
                       );
 
         allow delete: if false;
@@ -252,6 +268,14 @@ service cloud.firestore {
                         && request.resource.data.actorRole in ['buyer', 'seller']
                         && request.resource.data.status in ['Active', 'Cancelled']
                         && request.resource.data.occurredAt == request.time
+                        && (
+                          (request.resource.data.status == 'Active'
+                           && request.resource.data.type in ['reserved', 'legacy_adopted'])
+                          || (
+                            request.resource.data.status == 'Cancelled'
+                            && request.resource.data.type in ['cancelled', 'legacy_cancelled']
+                          )
+                        )
                         && getAfter(
                           /databases/$(database)/documents/products/$(productId)/reservations/$(buyerId)
                         ).data.status == request.resource.data.status
@@ -1173,8 +1197,7 @@ service cloud.firestore {
                  && reservationAfter().status
                     == (request.resource.data.status == 'Reserved' ? 'Active' : 'Cancelled')
                  && sourceProductAfter().status
-                    == (request.resource.data.status == 'Active' ? 'Reserved' :
-                        request.resource.data.status == 'Reserved' ? 'Reserved' : 'Available')
+                    == (request.resource.data.status == 'Reserved' ? 'Reserved' : 'Available')
                  && sourceProductAfter().reservedBy
                     == (request.resource.data.status in ['Active', 'Reserved']
                         ? request.resource.data.buyerId : null);
@@ -1192,6 +1215,7 @@ service cloud.firestore {
                         /databases/$(database)/documents/chats/$(chatId)
                       ).data.participants
                       && request.resource.data.status in ['Reserved', 'Cancelled']
+                      && request.resource.data.updatedAt == request.time
                       && validOrderProjection();
 
         allow update: if request.auth != null
@@ -1203,6 +1227,7 @@ service cloud.firestore {
                       && request.resource.data.status in ['Reserved', 'Cancelled']
                       && request.resource.data.diff(resource.data)
                          .affectedKeys().hasOnly(['status', 'updatedAt'])
+                      && request.resource.data.updatedAt == request.time
                       && validOrderProjection();
 
         allow delete: if false;
