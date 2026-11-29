@@ -1447,13 +1447,16 @@ class _ChatPageState extends State<ChatPage> {
                   );
                 }
 
-                if (snapshot.connectionState == ConnectionState.waiting) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
 
                 final messages = snapshot.data ?? const [];
-                _hasMoreMessages = messages.length >= _messageLimit;
-                _isLoadingOlderMessages = false;
+                if (snapshot.connectionState != ConnectionState.waiting) {
+                  _hasMoreMessages = messages.length >= _messageLimit;
+                  _isLoadingOlderMessages = false;
+                }
                 if (_hasMessagesNotifier.value != messages.isNotEmpty) {
                   _hasMessagesNotifier.value = messages.isNotEmpty;
                 }
@@ -1502,8 +1505,21 @@ class _ChatPageState extends State<ChatPage> {
                   controller: _messagesScrollController,
                   reverse: true,
                   padding: const EdgeInsets.all(16),
-                  itemCount: displayMessages.length,
+                  itemCount: displayMessages.length +
+                      (_isLoadingOlderMessages ? 1 : 0),
                   itemBuilder: (context, index) {
+                    if (index == displayMessages.length) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: Center(
+                          child: SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      );
+                    }
                     return _buildMessageBubble(context, displayMessages[index]);
                   },
                 );
