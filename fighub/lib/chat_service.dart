@@ -2058,6 +2058,7 @@ class ChatService {
         final offerRefs = <String, DocumentReference<Map<String, dynamic>>>{};
         final offerItemRefs = <String, DocumentReference<Map<String, dynamic>>>{};
         final reservationRefs = <String, DocumentReference<Map<String, dynamic>>>{};
+        final offerOrderRefs = <String, DocumentReference<Map<String, dynamic>>>{};
         final productRefs = <String, DocumentReference<Map<String, dynamic>>>{};
         final productReservationRefs =
             <String, DocumentReference<Map<String, dynamic>>>{};
@@ -2078,6 +2079,8 @@ class ChatService {
             offerItemRefs['$offerId::$itemId'] = itemRef;
             reservationRefs['$offerId::$itemId'] =
                 itemRef.collection('reservations').doc(currentBuyerId);
+            offerOrderRefs['$offerId::$itemId'] = chatRef.collection('orders')
+                .doc('offer_${offerId}_${itemId}');
           } else if (source == 'product') {
             final productId = item['productId'] as String? ?? itemId;
             if (productId.isNotEmpty) {
@@ -2095,6 +2098,7 @@ class ChatService {
         final offerSnapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
         final itemSnapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
         final reservationSnapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
+        final offerOrderSnapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
         final productSnapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
         final productReservationSnapshots =
             <String, DocumentSnapshot<Map<String, dynamic>>>{};
@@ -2109,6 +2113,9 @@ class ChatService {
         }
         for (final entry in reservationRefs.entries) {
           reservationSnapshots[entry.key] = await transaction.get(entry.value);
+        }
+        for (final entry in offerOrderRefs.entries) {
+          offerOrderSnapshots[entry.key] = await transaction.get(entry.value);
         }
         for (final entry in productRefs.entries) {
           productSnapshots[entry.key] = await transaction.get(entry.value);
@@ -2142,10 +2149,25 @@ class ChatService {
             final offerData = offerSnapshots[offerId]?.data();
             final sourceData = itemSnapshots[key]?.data();
             final reservationData = reservationSnapshots[key]?.data();
+            final orderSnapshot = offerOrderSnapshots[key];
+            final orderData = orderSnapshot?.data();
+            final offerSellerId = offerData?['sellerId'];
+            final hasConsistentOfferOrder =
+                orderSnapshot?.exists == true &&
+                orderData?['source'] == 'offer' &&
+                orderData?['offerId'] == offerId &&
+                orderData?['itemId'] == itemId &&
+                orderData?['chatId'] == chatId &&
+                orderData?['buyerId'] == currentBuyerId &&
+                orderData?['sellerId'] == offerSellerId;
             final isSettledForBuyer = sourceData?['status'] == 'Sold' &&
                 sourceData?['soldTo'] == currentBuyerId &&
                 reservationData?['status'] == 'Settled' &&
-                reservationData?['userId'] == currentBuyerId;
+                reservationData?['userId'] == currentBuyerId &&
+                reservationData?['offerId'] == offerId &&
+                reservationData?['itemId'] == itemId &&
+                hasConsistentOfferOrder &&
+                orderData?['status'] == 'Settled';
             if (isSettledForBuyer) {
               preserveSoldItem(item);
               continue;
@@ -2157,13 +2179,19 @@ class ChatService {
                 sourceData['reservedBy'] == currentBuyerId &&
                 reservationData != null &&
                 reservationData['userId'] == currentBuyerId &&
-                reservationData['status'] == 'Active';
+                reservationData['offerId'] == offerId &&
+                reservationData['itemId'] == itemId &&
+                reservationData['status'] == 'Active' &&
+                hasConsistentOfferOrder &&
+                orderData?['status'] == 'Reserved';
             if (!isActive) {
               final isConfirmedCancellation =
                   sourceData?['status'] == 'Available' &&
                   (sourceData?['reservedBy'] == null ||
                       sourceData?['reservedBy'] == '') &&
-                  reservationData?['status'] == 'Cancelled';
+                  reservationData?['status'] == 'Cancelled' &&
+                  hasConsistentOfferOrder &&
+                  orderData?['status'] == 'Cancelled';
               item['status'] =
                   isConfirmedCancellation ? 'Cancelled' : 'NeedsReview';
               changed = true;
