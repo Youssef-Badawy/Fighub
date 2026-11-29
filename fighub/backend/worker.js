@@ -311,57 +311,16 @@ async function handleCloudinaryDeletion(body, payload, idToken, env) {
   });
 }
 
-async function handleUnattachedCloudinaryDeletion(body, payload, env) {
-  if (payload.firebase?.sign_in_provider === 'anonymous') {
-    return new Response(JSON.stringify({ error: 'A registered account is required' }), {
-      status: 403,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
-
-  const urls = Array.isArray(body.assetUrls) ? body.assetUrls : [];
-  if (urls.length > 100) {
-    return new Response(JSON.stringify({ error: 'Too many assets in one cleanup request' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
-
-  const allowedPrefixes = [
-    `fighub/${payload.sub}/`,
-    `fighub/catalog/${payload.sub}/`,
-  ];
-  const requested = new Set();
-  for (const assetUrl of urls) {
-    if (typeof assetUrl !== 'string') {
-      return new Response(JSON.stringify({ error: 'Invalid asset URL' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
-    const { resourceType, publicId } = cloudinaryPublicId(assetUrl);
-    const pathParts = publicId.split('/');
-    const hasSafePath = pathParts.every((part) => part && part !== '.' && part !== '..');
-    if (!['image', 'video'].includes(resourceType) ||
-        !hasSafePath ||
-        !allowedPrefixes.some((prefix) => publicId.startsWith(prefix))) {
-      return new Response(JSON.stringify({ error: 'Unattached asset ownership mismatch' }), {
-        status: 403,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
-    requested.add(assetUrl);
-  }
-
-  for (const assetUrl of requested) {
-    await deleteCloudinaryAsset(assetUrl, env);
-  }
-
+// Do not delete assets based only on their Cloudinary folder. A caller-owned
+// folder does not prove that a URL is unused by products, profiles, or chat
+// messages. Keep rollback cleanup disabled until a server-authoritative media
+// reference registry can prove that the asset is unattached.
+async function handleUnattachedCloudinaryDeletion() {
   return new Response(JSON.stringify({
-    success: true,
-    deletedAssets: requested.size,
+    error: 'Unattached asset cleanup is temporarily disabled until asset references can be verified safely',
+    code: 'UNATTACHED_CLEANUP_DISABLED',
   }), {
-    status: 200,
+    status: 409,
     headers: { 'Content-Type': 'application/json' },
   });
 }
