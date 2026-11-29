@@ -331,17 +331,10 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
 
     setState(() => _isUpdatingStatus = true);
     try {
-      await _productService.cancelReservation(productId);
-
-      try {
-        await _chatService.removeReservedProductFromChat(
-          productId: productId,
-          sellerId: widget.product.sellerId,
-        );
-      } catch (error, stackTrace) {
-        debugPrint('CANCEL PRODUCT CHAT SYNC ERROR: $error');
-        debugPrintStack(stackTrace: stackTrace);
-      }
+      await _chatService.cancelReservedProductByBuyer(
+        productId: productId,
+        sellerId: widget.product.sellerId,
+      );
 
       widget.product.status = 'Available';
       widget.product.reservedBy = null;
