@@ -137,6 +137,49 @@ try {
     firebase: { sign_in_provider: 'password' },
   }).firestore();
 
+  // Only the designated admin may publish or modify the official catalog marker.
+  await assertFails(
+    setDoc(doc(registeredCustomer, 'print_businesses/customer-official'), {
+      ownerId: 'customer-1',
+      name: 'Forged official catalog',
+      active: true,
+      officialCatalog: true,
+    }),
+  );
+  await assertFails(
+    updateDoc(doc(registeredCustomer, 'print_businesses/customer-1'), {
+      officialCatalog: true,
+      updatedAt: serverTimestamp(),
+    }),
+  );
+
+  const adminDb = env.authenticatedContext('admin-1', {
+    firebase: { sign_in_provider: 'password' },
+  }).firestore();
+  await assertSucceeds(
+    setDoc(doc(adminDb, 'print_businesses/admin-1'), {
+      ownerId: 'admin-1',
+      name: 'FigHub official catalog',
+      phone: '',
+      description: 'Official catalog',
+      active: true,
+      officialCatalog: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }),
+  );
+
+  const anonymousDb = env.authenticatedContext('anonymous-business', {
+    firebase: { sign_in_provider: 'anonymous' },
+  }).firestore();
+  await assertFails(
+    setDoc(doc(anonymousDb, 'print_businesses/anonymous-business'), {
+      ownerId: 'anonymous-business',
+      name: 'Anonymous shop',
+      active: true,
+    }),
+  );
+
   // Registered businesses can create and maintain their own 3D Printing profile.
   await assertSucceeds(
     setDoc(doc(registeredCustomer, 'print_businesses/customer-1'), {
@@ -166,6 +209,17 @@ try {
 
   await assertSucceeds(
     setDoc(doc(registeredCustomer, 'print_design_requests/text-only'), request),
+  );
+
+  // Design requests are private to their customer and destination company.
+  const unrelatedCustomer = env.authenticatedContext('customer-2', {
+    firebase: { sign_in_provider: 'password' },
+  }).firestore();
+  await assertFails(
+    getDoc(doc(unrelatedCustomer, 'print_design_requests/text-only')),
+  );
+  await assertSucceeds(
+    getDoc(doc(adminDb, 'print_design_requests/text-only')),
   );
   await assertSucceeds(
     setDoc(doc(registeredCustomer, 'products/registered-product'), {
