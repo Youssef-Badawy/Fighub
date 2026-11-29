@@ -54,6 +54,14 @@ try {
       settlementSellerConfirmed: false,
       settledOrders: [],
     });
+    await setDoc(
+      doc(db, 'chats/products_customer-1_not-admin/messages/seller-message'),
+      {
+        senderId: 'not-admin',
+        text: 'Original seller message',
+        createdAt: new Date(),
+      },
+    );
     await setDoc(doc(db, 'products/legacy-anonymous-product'), {
       sellerId: 'anonymous-1',
       name: 'Legacy anonymous listing',
@@ -219,6 +227,49 @@ try {
     doc(unrelatedUser, 'chats/products_customer-1_not-admin'),
     { lastMessage: 'forged message preview' },
   ));
+
+  // Message sender identity is bound at creation; recipients may only
+  // advance delivery/read timestamps and cannot rewrite or delete messages.
+  await assertSucceeds(setDoc(
+    doc(
+      registeredCustomer,
+      'chats/products_customer-1_not-admin/messages/customer-message',
+    ),
+    {
+      senderId: 'customer-1',
+      text: 'Valid buyer message',
+      createdAt: serverTimestamp(),
+    },
+  ));
+  await assertFails(setDoc(
+    doc(
+      registeredCustomer,
+      'chats/products_customer-1_not-admin/messages/forged-message',
+    ),
+    {
+      senderId: 'not-admin',
+      text: 'Forged sender identity',
+      createdAt: serverTimestamp(),
+    },
+  ));
+  const sellerMessageRef = doc(
+    registeredCustomer,
+    'chats/products_customer-1_not-admin/messages/seller-message',
+  );
+  await assertFails(updateDoc(sellerMessageRef, {
+    text: 'Recipient changed message content',
+  }));
+  await assertSucceeds(updateDoc(sellerMessageRef, {
+    deliveredAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(sellerMessageRef, {
+    readAt: serverTimestamp(),
+  }));
+  await assertFails(deleteDoc(sellerMessageRef));
+  await assertSucceeds(deleteDoc(doc(
+    registeredCustomer,
+    'chats/products_customer-1_not-admin/messages/customer-message',
+  )));
 
   // Ordinary reservation ledger, normalized order, source product, and chat
   // projection must be committed together.
