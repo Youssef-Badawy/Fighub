@@ -69,3 +69,7 @@ A URL merely copied into an owned Firestore listing is not sufficient proof of
 Cloudinary asset ownership. Legacy assets outside these account-scoped folders
 will be rejected for automatic deletion and need a separate safe migration or
 manual cleanup path.
+
+Offer cleanup also refuses to destroy media belonging to sold/settled offer
+items. Their image URLs are copied into chat settlement history, so those
+assets must remain available even after the marketplace offer is removed.
