@@ -322,12 +322,18 @@ class ChatService {
       chatType: 'ordinary',
     );
     final chatRef = _firestore.collection('chats').doc(chatId);
+    final reservationRef = productRef.collection('reservations').doc(user.uid);
+    final orderId = 'product_$productId';
+    final orderRef = chatRef.collection('orders').doc(orderId);
+    final eventRef = reservationRef.collection('events').doc();
     var addedNewItem = false;
 
     await _firestore.runTransaction((transaction) async {
-      // Firestore transactions require every read to happen before any write.
+      // Read every source and projection before writing any part of the lifecycle.
       final productSnapshot = await transaction.get(productRef);
       final chatSnapshot = await transaction.get(chatRef);
+      final reservationSnapshot = await transaction.get(reservationRef);
+      final orderSnapshot = await transaction.get(orderRef);
       if (!productSnapshot.exists) throw StateError('Product not found.');
 
       final product = productSnapshot.data()!;
@@ -345,6 +351,21 @@ class ChatService {
           (status != 'Available' ||
               (reservedBy != null && reservedBy.isNotEmpty))) {
         throw StateError('Product is no longer available.');
+      }
+
+      final existingReservation = reservationSnapshot.data();
+      if (reservationSnapshot.exists &&
+          existingReservation?['status'] == 'Active' &&
+          !alreadyReservedByBuyer) {
+        throw StateError('An active reservation already exists for this buyer.');
+      }
+      if (reservationSnapshot.exists &&
+          existingReservation?['status'] == 'Settled') {
+        throw StateError('A settled reservation cannot be rebooked.');
+      }
+      if (orderSnapshot.exists &&
+          orderSnapshot.data()?['status'] == 'Settled') {
+        throw StateError('A completed order cannot be rebooked.');
       }
 
       final sourceName = product['name']?.toString().trim() ?? '';
@@ -421,6 +442,52 @@ class ChatService {
           'reservedBy': user.uid,
           'reservedAt': FieldValue.serverTimestamp(),
         });
+      }
+
+      final now = FieldValue.serverTimestamp();
+      final reservationData = <String, dynamic>{
+        'productId': productId,
+        'buyerId': user.uid,
+        'sellerId': sellerId,
+        'chatId': chatId,
+        'status': 'Active',
+        'updatedAt': now,
+      };
+      if (!reservationSnapshot.exists) {
+        reservationData['createdAt'] = now;
+      }
+      final ledgerAlreadyActive =
+          reservationSnapshot.exists && existingReservation?['status'] == 'Active';
+      if (!ledgerAlreadyActive) {
+        transaction.set(reservationRef, reservationData,
+            SetOptions(merge: true));
+        transaction.set(eventRef, {
+          'type': alreadyReservedByBuyer ? 'legacy_adopted' : 'reserved',
+          'status': 'Active',
+          'productId': productId,
+          'buyerId': user.uid,
+          'sellerId': sellerId,
+          'actorId': user.uid,
+          'actorRole': 'buyer',
+          'occurredAt': now,
+        });
+      }
+      if (!orderSnapshot.exists ||
+          orderSnapshot.data()?['status'] != 'Reserved') {
+        transaction.set(orderRef, {
+          'orderId': orderId,
+          'source': 'product',
+          'productId': productId,
+          'buyerId': user.uid,
+          'sellerId': sellerId,
+          'chatId': chatId,
+          'itemName': sourceName,
+          'price': sourcePrice,
+          'imagePaths': images,
+          'status': 'Reserved',
+          if (!orderSnapshot.exists) 'createdAt': now,
+          'updatedAt': now,
+        }, SetOptions(merge: true));
       }
 
       if (chatSnapshot.exists) {
