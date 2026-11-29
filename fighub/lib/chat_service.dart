@@ -1334,7 +1334,7 @@ class ChatService {
             offerSnapshot.data()?['sellerId'] != sellerId) {
           throw StateError('This offer does not belong to the chat seller.');
         }
-        final reservation = reservationSnapshot?.data();
+        final reservation = reservationSnapshot.data();
         if (reservation == null ||
             reservation['userId'] != buyerId ||
             reservation['status'] != 'Active') {
@@ -1382,18 +1382,18 @@ class ChatService {
       });
 
       if (itemSource == 'offer') {
-        transaction.update(offerItemRef!, {
+        transaction.update(offerItemRef, {
           'status': 'Sold',
           'soldTo': buyerId,
           'soldAt': FieldValue.serverTimestamp(),
         });
-        transaction.update(reservationRef!, {
+        transaction.update(reservationRef, {
           'status': 'Settled',
           'settledAt': FieldValue.serverTimestamp(),
         });
       } else {
         final now = FieldValue.serverTimestamp();
-        transaction.update(productRef!, {
+        transaction.update(productRef, {
           'status': 'Sold',
           'soldTo': buyerId,
           'soldAt': now,
@@ -1409,7 +1409,7 @@ class ChatService {
           if (!ledgerExists) 'createdAt': now,
           'updatedAt': now,
         }, SetOptions(merge: true));
-        transaction.set(eventRef!, {
+        transaction.set(eventRef, {
           'type': ledgerExists ? 'settled' : 'legacy_settled',
           'status': 'Settled',
           'productId': productId,
@@ -1419,7 +1419,7 @@ class ChatService {
           'actorRole': 'seller',
           'occurredAt': now,
         });
-        transaction.set(orderRef!, {
+        transaction.set(orderRef, {
           'orderId': 'product_$productId',
           'source': 'product',
           'productId': productId,
