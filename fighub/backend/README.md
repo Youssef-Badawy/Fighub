@@ -168,3 +168,56 @@ their existing reservation documents as the authoritative lifecycle record.
 This section is an implementation contract, not a claim that the migration is
 already deployed. No production schema or Firestore rules are changed by
 documenting this plan.
+
+### Current-code audit findings (2026-11-29)
+
+The first implementation pass must account for these concrete paths; changing only
+`ProductService.reserveProduct` would leave the lifecycle inconsistent:
+
+- `ProductService.reserveProduct` currently changes only the product document.
+- `ChatService.addReservedProductToChat` separately creates or updates the
+  ordinary chat's legacy `offerItems` entry. It currently permits replacing a
+  previously `Cancelled` snapshot with a new `Reserved` snapshot.
+- `ChatService.cancelReservedProductBySeller` already updates the product and
+  legacy chat array in one transaction, then sends the buyer notification after
+  commit. It currently has no per-buyer ordinary-product reservation record.
+- `ProductService.cancelReservation` changes only the product document.
+  Its caller must be moved to a transaction that also updates the reservation,
+  normalized order, event, and legacy compatibility projection.
+- `ChatService.removeReservedProductFromChat` is a legacy chat-only
+  cancellation helper. It must not remain an independent authority once the
+  source lifecycle is migrated; convert it to a projection/reconciliation helper
+  or remove its write path after every caller is migrated.
+- `ChatService.markOfferItemSold` and `finalizeSettlement` currently validate
+  source product state and seller ownership, but ordinary products have no
+  authoritative reservation document to validate. Both paths must read and
+  transition the new reservation document and normalized order in the same
+  transaction that marks the product sold and creates sale history.
+- `ChatService.reconcileChatItems` reads source products and offer reservation
+  documents to repair legacy snapshots. During rollout it must dual-read the
+  new product reservation records and must never reactivate a cancelled or
+  settled reservation merely because a stale chat snapshot says Reserved.
+
+#### Required migration boundary
+
+Do not introduce the product reservation subcollection as an optional side
+write. The source product update, reservation create/update, normalized chat
+order write, immutable lifecycle event, and legacy chat projection must be
+committed together. Otherwise a crash or permission failure can leave a product
+reserved without an order, or an order visible without a valid reservation.
+
+For existing active product reservations that predate the new subcollection,
+the first cancellation or sale transaction must use an explicit legacy
+compatibility path: verify the product's `sellerId`, `reservedBy`, status,
+chat buyer/seller IDs, and matching active legacy chat item before creating the
+initial reservation record and transitioning it. Never synthesize an active
+reservation for a missing or contradictory chat entry. Backfill remaining
+legacy reservations separately with an admin-controlled, auditable migration.
+
+The first code slice therefore needs coordinated updates to the buyer product
+reservation entry point, seller cancellation, buyer cancellation, individual
+sale, batch settlement, reconciliation, Firestore rules, and emulator fixtures.
+The UI can continue reading the legacy array while the normalized order reader
+is added; legacy arrays must not become writable by arbitrary participants once
+all supported writers have migrated.
+
