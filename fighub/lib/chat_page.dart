@@ -32,7 +32,11 @@ class _ChatPageState extends State<ChatPage> {
   final ChatService _chatService = ChatService();
   late final Stream<Map<String, dynamic>?> _chatStream;
   late final Stream<Map<String, dynamic>?> _partnerStream;
-  late final Stream<List<Map<String, dynamic>>> _messagesStream;
+  late Stream<List<Map<String, dynamic>>> _messagesStream;
+  final ScrollController _messagesScrollController = ScrollController();
+  int _messageLimit = 50;
+  bool _hasMoreMessages = true;
+  bool _isLoadingOlderMessages = false;
   late final ValueNotifier<String> _recordingElapsedNotifier;
   late final ValueNotifier<bool> _hasMessagesNotifier;
 
@@ -61,15 +65,48 @@ class _ChatPageState extends State<ChatPage> {
     // Stable stream identities prevent Firestore resubscriptions on local rebuilds.
     _chatStream = _chatService.watchChat(widget.chatId);
     _partnerStream = _chatService.watchChatPartner(widget.chatId);
-    _messagesStream = _chatService.watchMessages(widget.chatId);
+    _messagesStream = _chatService.watchMessages(
+      widget.chatId,
+      limit: _messageLimit,
+    );
+    _messagesScrollController.addListener(_onMessagesScroll);
     _recordingElapsedNotifier = ValueNotifier<String>(_recordingElapsed);
     _hasMessagesNotifier = ValueNotifier<bool>(false);
     unawaited(_chatService.reconcileChatItems(widget.chatId));
   }
 
+  void _onMessagesScroll() {
+    if (!_messagesScrollController.hasClients ||
+        !_hasMoreMessages ||
+        _isLoadingOlderMessages) {
+      return;
+    }
+
+    final position = _messagesScrollController.position;
+    // reverse:true places the oldest loaded message at maxScrollExtent.
+    if (position.pixels >= position.maxScrollExtent - 180) {
+      _loadOlderMessages();
+    }
+  }
+
+  void _loadOlderMessages() {
+    if (_isLoadingOlderMessages || !_hasMoreMessages) return;
+
+    setState(() {
+      _isLoadingOlderMessages = true;
+      _messageLimit += 50;
+      _messagesStream = _chatService.watchMessages(
+        widget.chatId,
+        limit: _messageLimit,
+      );
+    });
+  }
+
   @override
   void dispose() {
     _messageController.dispose();
+    _messagesScrollController.removeListener(_onMessagesScroll);
+    _messagesScrollController.dispose();
     _stopRecordingClock();
     _recordingElapsedNotifier.dispose();
     _hasMessagesNotifier.dispose();
@@ -1415,6 +1452,8 @@ class _ChatPageState extends State<ChatPage> {
                 }
 
                 final messages = snapshot.data ?? const [];
+                _hasMoreMessages = messages.length >= _messageLimit;
+                _isLoadingOlderMessages = false;
                 if (_hasMessagesNotifier.value != messages.isNotEmpty) {
                   _hasMessagesNotifier.value = messages.isNotEmpty;
                 }
@@ -1460,6 +1499,7 @@ class _ChatPageState extends State<ChatPage> {
                 );
 
                 return ListView.builder(
+                  controller: _messagesScrollController,
                   reverse: true,
                   padding: const EdgeInsets.all(16),
                   itemCount: displayMessages.length,
