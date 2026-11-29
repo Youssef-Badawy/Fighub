@@ -1348,8 +1348,8 @@ class ChatService {
         if (sourceData['sellerId'] != sellerId) {
           throw StateError('This product does not belong to the chat seller.');
         }
-        final ledgerExists = reservationSnapshot!.exists;
-        final orderExists = orderSnapshot!.exists;
+        final ledgerExists = reservationSnapshot.exists;
+        final orderExists = orderSnapshot.exists;
         if (ledgerExists != orderExists) {
           throw StateError('The reservation ledger and normalized order are inconsistent.');
         }
@@ -1359,7 +1359,7 @@ class ChatService {
                 reservationSnapshot.data()?['sellerId'] != sellerId ||
                 reservationSnapshot.data()?['productId'] !=
                     (selected['productId'] as String? ?? itemId) ||
-                orderSnapshot!.data()?['status'] != 'Reserved')) {
+                orderSnapshot.data()?['status'] != 'Reserved')) {
           throw StateError('The ordinary reservation is no longer active.');
         }
       }
@@ -1386,12 +1386,18 @@ class ChatService {
       });
 
       if (itemSource == 'offer') {
-        transaction.update(offerItemRef, {
+        final settledOfferItemRef = offerItemRef;
+        final settledOfferReservationRef = reservationRef;
+        if (settledOfferItemRef == null ||
+            settledOfferReservationRef == null) {
+          throw StateError('Offer settlement references are incomplete.');
+        }
+        transaction.update(settledOfferItemRef, {
           'status': 'Sold',
           'soldTo': buyerId,
           'soldAt': FieldValue.serverTimestamp(),
         });
-        transaction.update(reservationRef, {
+        transaction.update(settledOfferReservationRef, {
           'status': 'Settled',
           'settledAt': FieldValue.serverTimestamp(),
         });
@@ -1407,8 +1413,6 @@ class ChatService {
             ordinaryEventRef == null ||
             ordinaryOrderRef == null ||
             ordinarySaleRef == null ||
-            reservationSnapshot == null ||
-            orderSnapshot == null ||
             saleSnapshot == null) {
           throw StateError('Ordinary product settlement references are incomplete.');
         }
