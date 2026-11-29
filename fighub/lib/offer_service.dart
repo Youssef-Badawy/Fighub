@@ -654,32 +654,59 @@ class OfferService {
         .doc(uid);
     final eventRef = reservationReference.collection('events').doc();
 
+    var cancelledFromWaitingList = false;
     await _firestore.runTransaction((transaction) async {
       final itemSnapshot = await transaction.get(itemReference);
-
       final reservationSnapshot = await transaction.get(reservationReference);
 
       if (!itemSnapshot.exists) {
         throw StateError('Offer item not found.');
       }
-
       if (!reservationSnapshot.exists) {
         throw StateError('Reservation not found.');
       }
 
       final itemData = itemSnapshot.data() ?? {};
-
       final reservationData = reservationSnapshot.data() ?? {};
-
       if (itemData['status'] == 'Sold') {
         throw StateError('A sold item cannot be cancelled.');
       }
 
-      if (itemData['reservedBy'] != uid) {
-        throw StateError('You do not own the current reservation.');
+      final rawWaitingUsers = itemData['waitingUsers'];
+      final waitingUsers = rawWaitingUsers is List
+          ? rawWaitingUsers.whereType<String>().toList()
+          : <String>[];
+
+      if (reservationData['status'] == 'Waiting') {
+        if (itemData['status'] != 'Reserved' ||
+            itemData['reservedBy'] == null ||
+            itemData['reservedBy'] == uid ||
+            !waitingUsers.contains(uid)) {
+          throw StateError('Waiting-list entry is no longer active.');
+        }
+
+        transaction.update(reservationReference, {
+          'status': 'Cancelled',
+          'cancelledAt': FieldValue.serverTimestamp(),
+        });
+        transaction.update(itemReference, {
+          'waitingUsers': waitingUsers.where((id) => id != uid).toList(),
+        });
+        transaction.set(eventRef, {
+          'type': 'waitlist_cancelled',
+          'status': 'Cancelled',
+          'offerId': offerId,
+          'itemId': itemId,
+          'userId': uid,
+          'actorId': uid,
+          'occurredAt': FieldValue.serverTimestamp(),
+        });
+        cancelledFromWaitingList = true;
+        return;
       }
 
-      if (reservationData['status'] != 'Active') {
+      if (reservationData['status'] != 'Active' ||
+          itemData['reservedBy'] != uid) {
         throw StateError('Reservation is no longer active.');
       }
 
@@ -687,13 +714,6 @@ class OfferService {
         'status': 'Cancelled',
         'cancelledAt': FieldValue.serverTimestamp(),
       });
-
-      final rawWaitingUsers = itemData['waitingUsers'];
-
-      final waitingUsers = rawWaitingUsers is List
-          ? rawWaitingUsers.whereType<String>().toList()
-          : <String>[];
-
       transaction.update(itemReference, {
         'status': 'Available',
         'reservedBy': null,
@@ -701,12 +721,17 @@ class OfferService {
         'waitingUsers': waitingUsers,
       });
       transaction.set(eventRef, {
-        'type': 'cancelled', 'status': 'Cancelled',
-        'offerId': offerId, 'itemId': itemId,
-        'userId': uid, 'actorId': uid,
+        'type': 'cancelled',
+        'status': 'Cancelled',
+        'offerId': offerId,
+        'itemId': itemId,
+        'userId': uid,
+        'actorId': uid,
         'occurredAt': FieldValue.serverTimestamp(),
       });
     });
+
+    if (cancelledFromWaitingList) return;
 
     const retryableCodes = {
       'aborted',
