@@ -1527,6 +1527,7 @@ class ChatService {
       final reservationRefs = <DocumentReference<Map<String, dynamic>>?>[];
       final orderRefs = <DocumentReference<Map<String, dynamic>>?>[];
       final eventRefs = <DocumentReference<Map<String, dynamic>>?>[];
+      final saleRefs = <DocumentReference<Map<String, dynamic>>?>[];
       for (final item in activeItems) {
         final itemId = item['itemId'] as String? ?? '';
         if (itemId.isEmpty || item['reservedBy'] != buyerId) {
@@ -1542,6 +1543,7 @@ class ChatService {
           reservationRefs.add(offerItemRef.collection('reservations').doc(buyerId));
           orderRefs.add(null);
           eventRefs.add(null);
+          saleRefs.add(null);
         } else {
           final productId = item['productId'] as String? ?? itemId;
           final productRef = _firestore.collection('products').doc(productId);
@@ -1551,6 +1553,7 @@ class ChatService {
           reservationRefs.add(reservationRef);
           orderRefs.add(chatRef.collection('orders').doc('product_$productId'));
           eventRefs.add(reservationRef.collection('events').doc());
+          saleRefs.add(chatRef.collection('sales').doc('product_$productId'));
         }
       }
 
@@ -1559,6 +1562,7 @@ class ChatService {
       final sourceSnapshots = <DocumentSnapshot<Map<String, dynamic>>>[];
       final reservationSnapshots = <DocumentSnapshot<Map<String, dynamic>>?>[];
       final orderSnapshots = <DocumentSnapshot<Map<String, dynamic>>?>[];
+      final saleSnapshots = <DocumentSnapshot<Map<String, dynamic>>?>[];
       for (final offerRef in offerRefs) {
         offerSnapshots.add(offerRef == null ? null : await transaction.get(offerRef));
       }
@@ -1573,6 +1577,11 @@ class ChatService {
       for (final orderRef in orderRefs) {
         orderSnapshots.add(
           orderRef == null ? null : await transaction.get(orderRef),
+        );
+      }
+      for (final saleRef in saleRefs) {
+        saleSnapshots.add(
+          saleRef == null ? null : await transaction.get(saleRef),
         );
       }
 
@@ -1612,6 +1621,9 @@ class ChatService {
           final orderSnapshot = orderSnapshots[i];
           final ledgerExists = reservationSnapshot?.exists == true;
           final orderExists = orderSnapshot?.exists == true;
+          if (saleSnapshots[i]?.exists == true) {
+            throw StateError('A sale record already exists for an active reservation.');
+          }
           if (ledgerExists != orderExists) {
             throw StateError('The reservation ledger and normalized order are inconsistent.');
           }
@@ -1696,6 +1708,21 @@ class ChatService {
             if (orderSnapshots[i]?.exists != true) 'createdAt': now,
             'updatedAt': now,
           }, SetOptions(merge: true));
+          transaction.set(saleRefs[i]!, {
+            'saleId': 'product_$productId',
+            'source': 'product',
+            'productId': productId,
+            'orderId': 'product_$productId',
+            'buyerId': buyerId,
+            'sellerId': sellerId,
+            'chatId': chatId,
+            'itemName': activeItems[i]['itemName'],
+            'price': activeItems[i]['price'],
+            'imagePaths': activeItems[i]['imagePaths'] ?? <String>[],
+            'status': 'Settled',
+            'soldAt': now,
+            'createdAt': now,
+          });
         }
       }
 
