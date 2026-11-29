@@ -110,6 +110,7 @@ The following parts are implemented on the `fix/prebuild-stability-audit` branch
 Still pending:
 
 - Offer items continue to use their existing offer reservation documents, but their normalized chat-order projection and complete lifecycle event history are not yet migrated.
+- Buyer cancellation of an active offer reservation now reads and validates the matching directional offers chat before writing, then commits the source item release, reservation cancellation, immutable cancellation event, and legacy chat-item cancellation in one Firestore transaction. If an existing chat has mismatched participants or lacks the matching active item, cancellation fails closed. Waiting-list cancellation remains a source/reservation/event transaction because a waiting buyer has no active chat order. This does not yet add the normalized offer order projection, and active reservation creation/claim still use the separate compatibility chat-sync path.
 - Legacy active reservations and completed sales still need a controlled, auditable backfill.
 - `offerItems` and `settledOrders` remain in use as temporary compatibility projections; client writes have not yet been disabled.
 - Production Firestore rules have not been deployed. Keep this branch and its rules tests separate from production until the remaining flows and migration are verified.
