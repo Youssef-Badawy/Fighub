@@ -525,6 +525,14 @@ service cloud.firestore {
 
       match /items/{itemId} {
 
+        function offerChatId(buyerId, sellerId) {
+          return 'offers_' + buyerId + '_' + sellerId;
+        }
+
+        function offerOrderId(sourceOfferId, sourceItemId) {
+          return 'offer_' + sourceOfferId + '_' + sourceItemId;
+        }
+
         allow read: if request.auth != null;
 
         allow create: if request.auth != null
@@ -577,10 +585,10 @@ service cloud.firestore {
                             /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)/reservations/$(resource.data.reservedBy)
                           ).data.cancelledAt == request.time
                           && getAfter(
-                            /databases/$(database)/documents/chats/offers_$(resource.data.reservedBy)_$(request.auth.uid)/orders/offer_$(offerId)_$(itemId)
+                            /databases/$(database)/documents/chats/$(offerChatId(resource.data.reservedBy, request.auth.uid))/orders/$(offerOrderId(offerId, itemId))
                           ).data.status == 'Cancelled'
                           && getAfter(
-                            /databases/$(database)/documents/chats/offers_$(resource.data.reservedBy)_$(request.auth.uid)
+                            /databases/$(database)/documents/chats/$(offerChatId(resource.data.reservedBy, request.auth.uid))
                           ).data.offerItems.hasAny([{
                             'source': 'offer',
                             'offerId': offerId,
@@ -886,7 +894,7 @@ service cloud.firestore {
                               /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
                             ).data.reservedBy == null
                             && getAfter(
-                              /databases/$(database)/documents/chats/offers_$(reservationId)_$(request.auth.uid)/orders/offer_$(offerId)_$(itemId)
+                              /databases/$(database)/documents/chats/$(offerChatId(reservationId, request.auth.uid))/orders/$(offerOrderId(offerId, itemId))
                             ).data.status == 'Cancelled'
                             && request.resource.data.diff(resource.data)
                                .affectedKeys().hasOnly(['status', 'cancelledAt'])
