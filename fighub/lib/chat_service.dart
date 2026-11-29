@@ -1345,7 +1345,7 @@ class ChatService {
           throw StateError('This product does not belong to the chat seller.');
         }
         final ledgerExists = reservationSnapshot!.exists;
-        final orderExists = orderSnapshot.exists;
+        final orderExists = orderSnapshot!.exists;
         if (ledgerExists != orderExists) {
           throw StateError('The reservation ledger and normalized order are inconsistent.');
         }
@@ -1430,7 +1430,7 @@ class ChatService {
           'price': selected['price'],
           'imagePaths': selected['imagePaths'] ?? <String>[],
           'status': 'Settled',
-          if (orderSnapshot.exists != true) 'createdAt': now,
+          if (orderSnapshot!.exists != true) 'createdAt': now,
           'updatedAt': now,
         }, SetOptions(merge: true));
       }
