@@ -419,6 +419,53 @@ class OfferService {
     };
   }
 
+  Map<String, dynamic> _buildOfferOrderProjection({
+    required DocumentSnapshot<Map<String, dynamic>> orderSnapshot,
+    required String orderId,
+    required String offerId,
+    required String itemId,
+    required String chatId,
+    required String buyerId,
+    required String sellerId,
+    required Map<String, dynamic> itemData,
+  }) {
+    final itemName = itemData['name']?.toString() ?? 'قطعة من العرض';
+    final price = itemData['price']?.toString() ?? '0';
+    final imagesRaw = itemData['imagePaths'];
+    final images = imagesRaw is List
+        ? imagesRaw.whereType<String>().toList()
+        : <String>[];
+
+    if (orderSnapshot.exists) {
+      final existing = orderSnapshot.data() ?? {};
+      if (existing['source'] != 'offer' ||
+          existing['offerId'] != offerId ||
+          existing['itemId'] != itemId ||
+          existing['chatId'] != chatId ||
+          existing['buyerId'] != buyerId ||
+          existing['sellerId'] != sellerId ||
+          existing['status'] != 'Cancelled') {
+        throw StateError('An existing offer order cannot be replaced.');
+      }
+    }
+
+    return {
+      'orderId': orderId,
+      'source': 'offer',
+      'offerId': offerId,
+      'itemId': itemId,
+      'buyerId': buyerId,
+      'sellerId': sellerId,
+      'chatId': chatId,
+      'itemName': itemName,
+      'price': price,
+      'imagePaths': images,
+      'status': 'Reserved',
+      if (!orderSnapshot.exists) 'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+  }
+
   Future<void> reserveItem({
     required String offerId,
     required String itemId,
@@ -522,6 +569,9 @@ class OfferService {
       final chatId = 'offers_${uid}_${sellerId}';
       final chatReference = _firestore.collection('chats').doc(chatId);
       final chatSnapshot = await transaction.get(chatReference);
+      final orderId = 'offer_${offerId}_${itemId}';
+      final orderReference = chatReference.collection('orders').doc(orderId);
+      final orderSnapshot = await transaction.get(orderReference);
       final chatProjection = _buildOfferChatProjection(
         chatSnapshot: chatSnapshot,
         chatId: chatId,
@@ -529,6 +579,16 @@ class OfferService {
         sellerId: sellerId,
         offerId: offerId,
         itemId: itemId,
+        itemData: itemData,
+      );
+      final orderProjection = _buildOfferOrderProjection(
+        orderSnapshot: orderSnapshot,
+        orderId: orderId,
+        offerId: offerId,
+        itemId: itemId,
+        chatId: chatId,
+        buyerId: uid,
+        sellerId: sellerId,
         itemData: itemData,
       );
 
@@ -558,6 +618,11 @@ class OfferService {
       } else {
         transaction.set(chatReference, chatProjection);
       }
+      transaction.set(
+        orderReference,
+        orderProjection,
+        SetOptions(merge: true),
+      );
     });
 
     if (notificationSellerId != null) {
@@ -643,6 +708,9 @@ class OfferService {
       final chatId = 'offers_${uid}_${sellerId}';
       final chatReference = _firestore.collection('chats').doc(chatId);
       final chatSnapshot = await transaction.get(chatReference);
+      final orderId = 'offer_${offerId}_${itemId}';
+      final orderReference = chatReference.collection('orders').doc(orderId);
+      final orderSnapshot = await transaction.get(orderReference);
       final chatProjection = _buildOfferChatProjection(
         chatSnapshot: chatSnapshot,
         chatId: chatId,
@@ -650,6 +718,16 @@ class OfferService {
         sellerId: sellerId,
         offerId: offerId,
         itemId: itemId,
+        itemData: itemData,
+      );
+      final orderProjection = _buildOfferOrderProjection(
+        orderSnapshot: orderSnapshot,
+        orderId: orderId,
+        offerId: offerId,
+        itemId: itemId,
+        chatId: chatId,
+        buyerId: uid,
+        sellerId: sellerId,
         itemData: itemData,
       );
 
@@ -675,6 +753,11 @@ class OfferService {
       } else {
         transaction.set(chatReference, chatProjection);
       }
+      transaction.set(
+        orderReference,
+        orderProjection,
+        SetOptions(merge: true),
+      );
     });
 
     if (notificationSellerId != null) {
