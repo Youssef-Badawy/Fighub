@@ -131,22 +131,25 @@ Still pending:
    settlement. Offer order events are append-only under each normalized
    order for reserve/rebook, claim, cancel, and settle; waitlist events remain
    under the offer reservation until a buyer claims an active order. 3D Printing
-   still needs to move its existing atomic order/chat projection into this
-   shared subcollection and add its own immutable lifecycle history.
+   already creates a product-type normalized order, reservation ledger, and
+   immutable reservation event in the same transaction as stock decrement and
+   the printing-chat update. Its source order document retains
+   `sourcePrintProductId` and `productType: print_order` to link back to the
+   catalog item.
 3. Immutable per-sale documents under `chats/{chatId}/sales/{saleId}`
-   are now created for ordinary-product and group-offer sales/settlements.
-   Rules bind offer sale snapshots, including item name, price, and images, to
-   the source offer item and settled buyer reservation. Complete the same
-   immutable sale-history coverage for 3D Printing before removing the mutable
-   `settledOrders` compatibility array.
+   are now created for ordinary-product, group-offer, and 3D Printing
+   settlements. Rules bind offer sale snapshots, including item name, price,
+   and images, to the source offer item and settled buyer reservation. Keep
+   the mutable `settledOrders` array only as a compatibility projection until
+   all readers have moved to normalized orders and sale records.
 4. Keep chat documents for conversation metadata, unread/read state, shipping
    workflow, and message preview only. New clients read order and sale
    subcollections; the old `offerItems` and `settledOrders` fields remain a
    read-only compatibility source while legacy chats are being migrated.
-5. 3D Printing keeps its existing atomic stock decrement + order creation
-   + chat update transaction. Extend that same transaction to create the
-   normalized chat order document; do not weaken the existing catalog-source
-   validation.
+5. 3D Printing already commits stock decrement, source order creation,
+   reservation ledger, normalized chat order, reservation event, and printing
+   chat update atomically. Preserve its catalog-source validation and
+   `sourcePrintProductId` link when extending the shared order readers.
 
 ### Required atomic transitions
 
