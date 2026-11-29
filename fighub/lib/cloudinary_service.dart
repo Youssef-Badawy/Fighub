@@ -60,18 +60,23 @@ class CloudinaryService {
         .toList();
   }
 
-  /// Deletes files uploaded by this account that never became attached to a record.
-  /// The Worker independently verifies the account-specific Cloudinary folder.
+  /// Best-effort rollback is intentionally paused until the Worker can
+  /// prove that an uploaded URL is not referenced by any FigHub record.
+  /// Keep this method non-throwing so a failed cleanup never masks the
+  /// original upload/Firestore error or interrupts the caller's error flow.
   Future<void> deleteUnattachedAssets(List<String> assetUrls) async {
     final urls = assetUrls
         .where((url) => url.startsWith('https://res.cloudinary.com/'))
         .toSet()
         .toList();
     if (urls.isEmpty) return;
-    await _deleteAssets({
-      'action': 'cleanupUnattachedCloudinaryAssets',
-      'assetUrls': urls,
-    });
+
+    // These assets may remain orphaned temporarily. Do not send a request
+    // that is guaranteed to return 409 until authoritative reference checks
+    // are implemented on the Worker.
+    debugPrint(
+      'FIGHUB ORPHANED CLOUDINARY ASSETS: cleanup is paused for ${urls.length} asset(s).',
+    );
   }
 
   Future<void> _deleteAssets(Map<String, dynamic> body) async {
