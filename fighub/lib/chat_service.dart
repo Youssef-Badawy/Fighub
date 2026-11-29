@@ -2005,10 +2005,11 @@ class ChatService {
             final offerData = offerSnapshots[offerId]?.data();
             final sourceData = itemSnapshots[key]?.data();
             final reservationData = reservationSnapshots[key]?.data();
-            final wasSoldToBuyer = sourceData?['status'] == 'Sold' &&
+            final isSettledForBuyer = sourceData?['status'] == 'Sold' &&
                 sourceData?['soldTo'] == currentBuyerId &&
-                reservationData?['status'] == 'Settled';
-            if (wasSoldToBuyer) {
+                reservationData?['status'] == 'Settled' &&
+                reservationData?['userId'] == currentBuyerId;
+            if (isSettledForBuyer) {
               preserveSoldItem(item);
               continue;
             }
@@ -2018,19 +2019,21 @@ class ChatService {
                 sourceData['status'] == 'Reserved' &&
                 sourceData['reservedBy'] == currentBuyerId &&
                 reservationData != null &&
+                reservationData['userId'] == currentBuyerId &&
                 reservationData['status'] == 'Active';
             if (!isActive) {
-              item['status'] = 'Cancelled';
+              final isConfirmedCancellation =
+                  sourceData?['status'] == 'Available' &&
+                  (sourceData?['reservedBy'] == null ||
+                      sourceData?['reservedBy'] == '') &&
+                  reservationData?['status'] == 'Cancelled';
+              item['status'] =
+                  isConfirmedCancellation ? 'Cancelled' : 'NeedsReview';
               changed = true;
             }
           } else if (source == 'product') {
             final productId = item['productId'] as String? ?? itemId;
             final sourceData = productSnapshots[productId]?.data();
-            if (sourceData?['status'] == 'Sold' &&
-                sourceData?['soldTo'] == currentBuyerId) {
-              preserveSoldItem(item);
-              continue;
-            }
             final reservationSnapshot =
                 productReservationSnapshots[productId];
             final orderSnapshot = productOrderSnapshots[productId];
@@ -2044,6 +2047,8 @@ class ChatService {
                 reservationData?['buyerId'] == currentBuyerId &&
                 reservationData?['sellerId'] == sellerId &&
                 reservationData?['chatId'] == chatId &&
+                orderData?['source'] == 'product' &&
+                orderData?['chatId'] == chatId &&
                 orderData?['productId'] == productId &&
                 orderData?['buyerId'] == currentBuyerId &&
                 orderData?['sellerId'] == sellerId &&
@@ -2051,7 +2056,15 @@ class ChatService {
             final isSettledForBuyer = sourceData?['status'] == 'Sold' &&
                 sourceData?['soldTo'] == currentBuyerId &&
                 reservationData?['status'] == 'Settled' &&
+                reservationData?['productId'] == productId &&
                 reservationData?['buyerId'] == currentBuyerId &&
+                reservationData?['sellerId'] == sellerId &&
+                reservationData?['chatId'] == chatId &&
+                orderData?['source'] == 'product' &&
+                orderData?['chatId'] == chatId &&
+                orderData?['productId'] == productId &&
+                orderData?['buyerId'] == currentBuyerId &&
+                orderData?['sellerId'] == sellerId &&
                 orderData?['status'] == 'Settled';
             if (isSettledForBuyer) {
               preserveSoldItem(item);
