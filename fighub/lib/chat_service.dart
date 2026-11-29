@@ -2187,6 +2187,7 @@ class ChatService {
                 reservationData?['offerId'] == offerId &&
                 reservationData?['itemId'] == itemId &&
                 hasConsistentOfferOrder &&
+                hasConsistentLedgerAndOrder &&
                 orderData?['status'] == 'Settled' &&
                 saleSnapshot?.exists == true &&
                 saleData?['saleId'] == 'offer_${offerId}_${itemId}' &&
@@ -2216,7 +2217,7 @@ class ChatService {
                 hasConsistentOfferOrder &&
                 orderData?['status'] == 'Reserved' &&
                 saleSnapshot?.exists != true;
-            if (!isActive) {
+            if (!isActive || wasSettled) {
               final isConfirmedCancellation =
                   sourceData?['status'] == 'Available' &&
                   (sourceData?['reservedBy'] == null ||
