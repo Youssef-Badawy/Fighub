@@ -458,7 +458,84 @@ class OfferManagerPage extends StatelessWidget {
                                       subtitle: Text(
                                         '${item.price} جنيه • ${item.status}',
                                       ),
-                                      trailing: Text(item.condition),
+                                      trailing: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(item.condition),
+                                          if (item.status == 'Reserved' &&
+                                              item.id != null &&
+                                              item.reservedBy != null)
+                                            IconButton(
+                                              tooltip: 'إلغاء حجز المشتري',
+                                              icon: const Icon(
+                                                Icons.event_busy_outlined,
+                                                color: Colors.redAccent,
+                                              ),
+                                              onPressed: () async {
+                                                final confirmed =
+                                                    await showDialog<bool>(
+                                                  context: context,
+                                                  builder: (dialogContext) =>
+                                                      AlertDialog(
+                                                    title: const Text(
+                                                      'إلغاء حجز القطعة؟',
+                                                    ),
+                                                    content: const Text(
+                                                      'سيتم إلغاء حجز المشتري وإعادة القطعة إلى المتاح، مع الاحتفاظ بدوره في قائمة الانتظار إن وجدت.',
+                                                    ),
+                                                    actions: [
+                                                      TextButton(
+                                                        onPressed: () =>
+                                                            Navigator.of(
+                                                              dialogContext,
+                                                            ).pop(false),
+                                                        child: const Text('رجوع'),
+                                                      ),
+                                                      FilledButton(
+                                                        onPressed: () =>
+                                                            Navigator.of(
+                                                              dialogContext,
+                                                            ).pop(true),
+                                                        child: const Text(
+                                                          'تأكيد الإلغاء',
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                );
+                                                if (confirmed != true) return;
+                                                try {
+                                                  await offerService
+                                                      .cancelReservationBySeller(
+                                                    offerId: offerId,
+                                                    itemId: item.id!,
+                                                  );
+                                                  if (!context.mounted) return;
+                                                  ScaffoldMessenger.of(context)
+                                                    ..hideCurrentSnackBar()
+                                                    ..showSnackBar(
+                                                      const SnackBar(
+                                                        content: Text(
+                                                          'تم إلغاء الحجز وإعادة القطعة إلى المتاح',
+                                                        ),
+                                                      ),
+                                                    );
+                                                } catch (error) {
+                                                  if (!context.mounted) return;
+                                                  ScaffoldMessenger.of(context)
+                                                    ..hideCurrentSnackBar()
+                                                    ..showSnackBar(
+                                                      SnackBar(
+                                                        content: Text(
+                                                          'تعذر إلغاء الحجز: $error',
+                                                        ),
+                                                      ),
+                                                    );
+                                                }
+                                              },
+                                            ),
+                                        ],
+                                      ),
                                     ),
                                   );
                                 },
