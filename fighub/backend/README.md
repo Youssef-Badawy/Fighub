@@ -108,7 +108,10 @@ their existing reservation documents as the authoritative lifecycle record.
    idempotent. Keep source type/path, product or offer/item IDs, buyer/seller
    IDs, display snapshot, status, and lifecycle timestamps. The source
    reservation/product records remain authoritative; this chat document is
-   validated against them on every state transition.
+   validated against them on every state transition. Append immutable
+   `orders/{orderId}/events/{eventId}` entries for reserve, waitlist, claim,
+   cancel, rebook, and settle transitions so repeated cancellation/rebooking
+   does not erase the lifecycle history.
 3. Replace the mutable `settledOrders` array with immutable per-sale documents
    under `chats/{chatId}/sales/{saleId}`. Each sale records the buyer, seller,
    source order IDs, item snapshots, and server settlement time. A sale record
