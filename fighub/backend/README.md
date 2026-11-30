@@ -31,17 +31,19 @@ to be configured as Worker secrets before signed uploads can succeed.
 ## Ordered production deployment and APK build
 
 The manual GitHub Actions workflow
-`.github/workflows/fighub-deploy-build.yml` is also present on the default
-branch so it can be dispatched from GitHub Actions. Select
-`fix/prebuild-stability-audit` as the workflow branch to deploy the audited
-source. It deploys Firestore rules first, then the tracked Worker, verifies
-`/health`, and only then builds the Android debug APK. It does not run
-automatically on pushes or pull requests.
+`.github/workflows/fighub-deploy-build.yml` is present on the default
+branch. Select `fix/prebuild-stability-audit` as the workflow branch to
+deploy the audited Worker source, verify `/health`, and then build the
+Android debug APK. It does not run automatically on pushes or pull requests.
+
+**This workflow does not deploy Firestore rules.** Production Firestore rules
+remain on the current deployed version until the legacy reservation/chat
+migration, compatibility review, and device-level acceptance tests are
+complete. Do not add a Firebase token to this workflow or treat a successful
+APK build as approval to publish Firestore rules.
 
 Configure these repository Actions secrets before running it:
 
-- `FIREBASE_TOKEN`: Firebase CLI token authorized to deploy Firestore rules
-  for `fighub-egypt-2026`.
 - `CLOUDFLARE_API_TOKEN`: Cloudflare API token with permission to deploy
   Workers scripts for the FigHub account.
 - `CLOUDFLARE_ACCOUNT_ID`: Cloudflare account ID that owns the `fighub` Worker.
