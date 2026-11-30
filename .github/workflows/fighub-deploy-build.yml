@@ -1,4 +1,4 @@
-name: FigHub production deploy then Android APK
+name: FigHub Worker deploy then Android debug APK
 
 on:
   workflow_dispatch:
@@ -7,12 +7,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: fighub-production-deploy
+  group: fighub-worker-deploy-build
   cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Deploy Firestore rules and Cloudflare Worker
+    name: Deploy Cloudflare Worker and verify integrations
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -21,13 +21,11 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Verify deployment credentials are configured
+      - name: Verify Cloudflare deployment credentials
         env:
-          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          test -n "$FIREBASE_TOKEN" || { echo "::error::Missing FIREBASE_TOKEN repository secret"; exit 1; }
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN repository secret"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID repository secret"; exit 1; }
 
@@ -35,11 +33,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-
-      - name: Deploy Firestore rules
-        env:
-          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
-        run: npx --yes firebase-tools@15.32.1 deploy --only firestore:rules --project fighub-egypt-2026 --non-interactive
 
       - name: Deploy Cloudflare Worker
         env:
@@ -54,7 +47,7 @@ jobs:
           echo "$response" | jq -e '.status == "ok" and .cloudinarySigningConfigured == true and .pushConfigured == true' >/dev/null
 
   build:
-    name: Build Android APK only after successful deployment
+    name: Build Android debug APK only after successful Worker deployment
     needs: deploy
     runs-on: ubuntu-latest
     defaults:
@@ -85,7 +78,7 @@ jobs:
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: fighub-production-deploy-debug-apk-${{ github.sha }}
+          name: fighub-debug-apk-${{ github.sha }}
           path: fighub/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 7
