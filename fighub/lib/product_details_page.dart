@@ -170,84 +170,29 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
 
   Future<void> _reserveProduct() async {
     if (!await requireRegisteredAccount(context)) return;
-    if (_productStatus != 'Available' || _isUpdatingStatus) {
-      return;
-    }
+    if (_productStatus != 'Available' || _isUpdatingStatus) return;
 
     final productId = widget.product.id;
-    if (productId == null || productId.isEmpty) {
-      return;
-    }
+    if (productId == null || productId.isEmpty) return;
 
-    setState(() {
-      _isUpdatingStatus = true;
-    });
-
+    setState(() => _isUpdatingStatus = true);
     try {
-      await _productService.reserveProduct(productId);
-
       final userId = FirebaseAuth.instance.currentUser?.uid;
+      if (userId == null || userId == widget.product.sellerId) {
+        throw StateError('تعذر التحقق من حساب المشتري.');
+      }
+
+      // Product state and purchase-chat item now commit atomically.
+      await _chatService.reserveProductAndCreateChat(
+        productId: productId,
+        sellerId: widget.product.sellerId,
+      );
+
       widget.product.status = 'Reserved';
       widget.product.reservedBy = userId;
+      if (!mounted) return;
 
-      if (userId != null && widget.product.sellerId != userId) {
-        const retryableCodes = {
-          'aborted',
-          'deadline-exceeded',
-          'internal',
-          'resource-exhausted',
-          'unavailable',
-        };
-
-        for (var attempt = 0; attempt < 3; attempt++) {
-          try {
-            await _chatService.addReservedProductToChat(
-              productId: productId,
-              productName: widget.product.name,
-              price: widget.product.price,
-              imagePaths: widget.product.imagePaths.isNotEmpty
-                  ? widget.product.imagePaths
-                  : (widget.product.imagePath == null ||
-                            widget.product.imagePath!.isEmpty
-                        ? <String>[]
-                        : <String>[widget.product.imagePath!]),
-              sellerId: widget.product.sellerId,
-            );
-            break;
-          } on FirebaseException catch (chatError, chatStackTrace) {
-            final shouldRetry =
-                retryableCodes.contains(chatError.code) && attempt < 2;
-            if (!shouldRetry) {
-              debugPrint('CREATE RESERVED PRODUCT CHAT ERROR: $chatError');
-              debugPrintStack(
-                label: 'CREATE RESERVED PRODUCT CHAT STACK TRACE',
-                stackTrace: chatStackTrace,
-              );
-              break;
-            }
-
-            await Future<void>.delayed(
-              Duration(milliseconds: 300 * (1 << attempt)),
-            );
-          } catch (chatError, chatStackTrace) {
-            debugPrint('CREATE RESERVED PRODUCT CHAT ERROR: $chatError');
-            debugPrintStack(
-              label: 'CREATE RESERVED PRODUCT CHAT STACK TRACE',
-              stackTrace: chatStackTrace,
-            );
-            break;
-          }
-        }
-      }
-
-      if (!mounted) {
-        return;
-      }
-
-      setState(() {
-        _productStatus = 'Reserved';
-      });
-
+      setState(() => _productStatus = 'Reserved');
       widget.onStatusChanged('Reserved');
 
       final localization = AppLocalizations.of(context);
@@ -266,10 +211,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
         label: 'RESERVE PRODUCT STACK TRACE',
         stackTrace: stackTrace,
       );
-
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       final localization = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -281,11 +223,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
         ),
       );
     } finally {
-      if (mounted) {
-        setState(() {
-          _isUpdatingStatus = false;
-        });
-      }
+      if (mounted) setState(() => _isUpdatingStatus = false);
     }
   }
 
@@ -302,17 +240,10 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
 
     setState(() => _isUpdatingStatus = true);
     try {
-      await _productService.cancelReservation(productId);
-
-      try {
-        await _chatService.removeReservedProductFromChat(
-          productId: productId,
-          sellerId: widget.product.sellerId,
-        );
-      } catch (error, stackTrace) {
-        debugPrint('CANCEL PRODUCT CHAT SYNC ERROR: $error');
-        debugPrintStack(stackTrace: stackTrace);
-      }
+      await _chatService.cancelReservedProductByBuyer(
+        productId: productId,
+        sellerId: widget.product.sellerId,
+      );
 
       widget.product.status = 'Available';
       widget.product.reservedBy = null;

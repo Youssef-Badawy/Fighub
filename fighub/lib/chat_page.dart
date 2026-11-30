@@ -15,6 +15,9 @@ import 'app_localizations.dart';
 import 'auth_guard.dart';
 import 'chat_service.dart';
 import 'cloudinary_service.dart';
+import 'chat_order_merge.dart';
+
+
 
 class ChatPage extends StatefulWidget {
   final String chatId;
@@ -32,8 +35,15 @@ class _ChatPageState extends State<ChatPage> {
   final ChatService _chatService = ChatService();
   late final Stream<Map<String, dynamic>?> _chatStream;
   late final Stream<Map<String, dynamic>?> _partnerStream;
-  late final Stream<List<Map<String, dynamic>>> _messagesStream;
+  late final Stream<List<Map<String, dynamic>>> _ordersStream;
+  late final Stream<List<Map<String, dynamic>>> _salesStream;
+  late Stream<List<Map<String, dynamic>>> _messagesStream;
+  final ScrollController _messagesScrollController = ScrollController();
+  int _messageLimit = 50;
+  bool _hasMoreMessages = true;
+  bool _isLoadingOlderMessages = false;
   late final ValueNotifier<String> _recordingElapsedNotifier;
+  late final ValueNotifier<bool> _hasMessagesNotifier;
 
   bool _isSending = false;
   bool _isRecording = false;
@@ -60,16 +70,53 @@ class _ChatPageState extends State<ChatPage> {
     // Stable stream identities prevent Firestore resubscriptions on local rebuilds.
     _chatStream = _chatService.watchChat(widget.chatId);
     _partnerStream = _chatService.watchChatPartner(widget.chatId);
-    _messagesStream = _chatService.watchMessages(widget.chatId);
+    _ordersStream = _chatService.watchChatOrders(widget.chatId);
+    _salesStream = _chatService.watchChatSales(widget.chatId);
+    _messagesStream = _chatService.watchMessages(
+      widget.chatId,
+      limit: _messageLimit,
+    );
+    _messagesScrollController.addListener(_onMessagesScroll);
     _recordingElapsedNotifier = ValueNotifier<String>(_recordingElapsed);
+    _hasMessagesNotifier = ValueNotifier<bool>(false);
     unawaited(_chatService.reconcileChatItems(widget.chatId));
+  }
+
+  void _onMessagesScroll() {
+    if (!_messagesScrollController.hasClients ||
+        !_hasMoreMessages ||
+        _isLoadingOlderMessages) {
+      return;
+    }
+
+    final position = _messagesScrollController.position;
+    // reverse:true places the oldest loaded message at maxScrollExtent.
+    if (position.pixels >= position.maxScrollExtent - 180) {
+      _loadOlderMessages();
+    }
+  }
+
+  void _loadOlderMessages() {
+    if (_isLoadingOlderMessages || !_hasMoreMessages) return;
+
+    setState(() {
+      _isLoadingOlderMessages = true;
+      _messageLimit += 50;
+      _messagesStream = _chatService.watchMessages(
+        widget.chatId,
+        limit: _messageLimit,
+      );
+    });
   }
 
   @override
   void dispose() {
     _messageController.dispose();
+    _messagesScrollController.removeListener(_onMessagesScroll);
+    _messagesScrollController.dispose();
     _stopRecordingClock();
     _recordingElapsedNotifier.dispose();
+    _hasMessagesNotifier.dispose();
     unawaited(_audioRecorder.dispose());
     super.dispose();
   }
@@ -147,6 +194,8 @@ class _ChatPageState extends State<ChatPage> {
     if (!await requireRegisteredAccount(context)) return;
     if (!_isRecording || _isSending) return;
     String? path;
+    String? uploadedUrl;
+    final cloudinary = CloudinaryService();
 
     _stopRecordingClock();
     setState(() {
@@ -160,15 +209,25 @@ class _ChatPageState extends State<ChatPage> {
         throw StateError('Recording did not produce a file.');
       }
 
-      final url = await CloudinaryService().uploadAudio(path);
+      final audioUrl = await cloudinary.uploadAudio(path);
+      uploadedUrl = audioUrl;
       await _chatService.sendMediaMessage(
         chatId: widget.chatId,
-        mediaUrl: url,
+        mediaUrl: audioUrl,
         mediaType: 'audio',
       );
+      uploadedUrl = null;
 
       // Successful voice messages are confirmed by the message checkmarks.
     } catch (error, stackTrace) {
+      if (uploadedUrl != null) {
+        try {
+          await cloudinary.deleteUnattachedAssets([uploadedUrl]);
+        } catch (cleanupError, cleanupStackTrace) {
+          debugPrint('FIGHUB CHAT AUDIO ROLLBACK ERROR: $cleanupError');
+          debugPrintStack(stackTrace: cleanupStackTrace);
+        }
+      }
       debugPrint('FIGHUB CHAT AUDIO SEND ERROR: $error');
       debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
@@ -266,6 +325,8 @@ class _ChatPageState extends State<ChatPage> {
 
     if (!mounted || selectedType == null) return;
 
+    String? uploadedUrl;
+    final cloudinary = CloudinaryService();
     try {
       final picker = ImagePicker();
       final file = selectedType == 'image'
@@ -275,19 +336,28 @@ class _ChatPageState extends State<ChatPage> {
       if (!mounted || file == null) return;
       setState(() => _isSending = true);
 
-      final cloudinary = CloudinaryService();
-      final url = selectedType == 'image'
+      final mediaUrl = selectedType == 'image'
           ? await cloudinary.uploadImage(file)
           : await cloudinary.uploadVideo(file);
+      uploadedUrl = mediaUrl;
 
       await _chatService.sendMediaMessage(
         chatId: widget.chatId,
-        mediaUrl: url,
+        mediaUrl: mediaUrl,
         mediaType: selectedType,
       );
+      uploadedUrl = null;
 
       // Successful media messages are confirmed by the message checkmarks.
     } catch (error, stackTrace) {
+      if (uploadedUrl != null) {
+        try {
+          await cloudinary.deleteUnattachedAssets([uploadedUrl]);
+        } catch (cleanupError, cleanupStackTrace) {
+          debugPrint('FIGHUB CHAT MEDIA ROLLBACK ERROR: $cleanupError');
+          debugPrintStack(stackTrace: cleanupStackTrace);
+        }
+      }
       debugPrint('FIGHUB CHAT MEDIA SEND ERROR: $error');
       debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
@@ -339,14 +409,19 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
-  Future<void> _showShippingForm(Map<String, dynamic> chatData) async {
+  Future<void> _showShippingForm(
+    Map<String, dynamic> chatData, {
+    List<Map<String, dynamic>>? normalizedOrders,
+  }) async {
     final isArabic = AppLocalizations.of(context).isArabic;
     final currentUserId = _chatService.currentUserId;
     if (currentUserId == null || currentUserId != chatData['sellerId']) {
       return;
     }
 
-    final rawItems = chatData['offerItems'];
+    final rawItems = normalizedOrders != null && normalizedOrders.isNotEmpty
+        ? normalizedOrders
+        : chatData['offerItems'];
     final reservedItems = <Map<String, dynamic>>[];
     final seenItemKeys = <String>{};
 
@@ -771,7 +846,7 @@ class _ChatPageState extends State<ChatPage> {
 
     final rawText = message['text'] as String? ?? '';
     final rawType = message['type'] as String? ?? 'text';
-    final rawMediaUrl = message['mediaUrl'] as String? ?? '';
+    final rawMediaUrl = (message['mediaUrl'] as String? ?? '').trim();
     final looksLikeImageUrl = rawType == 'text' &&
         rawText.startsWith('http') &&
         (rawText.contains('res.cloudinary.com') ||
@@ -966,20 +1041,48 @@ class _ChatPageState extends State<ChatPage> {
       ),
       body: Column(
         children: [
-          StreamBuilder<Map<String, dynamic>?>(
-            stream: _chatStream,
-            builder: (context, chatSnapshot) {
-              final chatData = chatSnapshot.data ?? {};
-
-              final rawOfferItems = chatData['offerItems'];
-
-              final offerItems = rawOfferItems is List
-                  ? rawOfferItems
-                        .whereType<Map>()
-                        .map((item) => Map<String, dynamic>.from(item))
-                        .where((item) => item['status'] != 'Cancelled')
-                        .toList()
-                  : <Map<String, dynamic>>[];
+          StreamBuilder<List<Map<String, dynamic>>>(
+            stream: _ordersStream,
+            builder: (context, orderSnapshot) {
+              final normalizedOrders = orderSnapshot.data ?? const [];
+              return StreamBuilder<Map<String, dynamic>?>(
+                stream: _chatStream,
+                builder: (context, chatSnapshot) {
+                  final chatData = chatSnapshot.data ?? {};
+                  final rawOfferItems = chatData['offerItems'];
+                  final legacyItems = rawOfferItems is List
+                      ? rawOfferItems
+                          .whereType<Map>()
+                          .map((item) => Map<String, dynamic>.from(item))
+                          .where((item) => item['status'] != 'Cancelled')
+                          .toList()
+                      : <Map<String, dynamic>>[];
+                  final legacyReviewKeys = legacyItems
+                      .where((item) => item['status'] == 'NeedsReview')
+                      .map((item) => item['source'] == 'offer'
+                          ? 'offer:${item['offerId']}:${item['itemId']}'
+                          : 'product:${item['productId'] ?? item['itemId']}')
+                      .toSet();
+                  final normalizedItems = normalizedOrders
+                      .where((order) => order['status'] != 'Cancelled')
+                      .map((order) {
+                        final item = <String, dynamic>{
+                          ...order,
+                          'reservedBy': order['buyerId'],
+                        };
+                        final key = order['source'] == 'offer'
+                            ? 'offer:${order['offerId']}:${order['itemId']}'
+                            : 'product:${order['productId'] ?? order['itemId']}';
+                        if (legacyReviewKeys.contains(key)) {
+                          item['status'] = 'NeedsReview';
+                        }
+                        return item;
+                      })
+                      .toList();
+                  final offerItems = mergeChatItems(
+                    normalized: normalizedItems,
+                    legacy: legacyItems,
+                  );
 
               if (offerItems.isEmpty) {
                 final productId = (chatData['productId'] ?? '').toString();
@@ -1023,7 +1126,10 @@ class _ChatPageState extends State<ChatPage> {
                               ? Alignment.centerRight
                               : Alignment.centerLeft,
                           child: FilledButton.icon(
-                            onPressed: () => _showShippingForm(chatData),
+                            onPressed: () => _showShippingForm(
+                              chatData,
+                              normalizedOrders: offerItems,
+                            ),
                             icon: const Icon(Icons.local_shipping_outlined),
                             label: Text(
                               isArabic
@@ -1069,7 +1175,10 @@ class _ChatPageState extends State<ChatPage> {
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: FilledButton.icon(
-                            onPressed: () => _showShippingForm(chatData),
+                            onPressed: () => _showShippingForm(
+                              chatData,
+                              normalizedOrders: offerItems,
+                            ),
                             icon: const Icon(Icons.local_shipping_outlined),
                             label: Text(isArabic ? 'إرسال البيانات للشحن' : 'Send shipping details'),
                           ),
@@ -1098,6 +1207,7 @@ class _ChatPageState extends State<ChatPage> {
                           final image = images.isNotEmpty ? images.first : '';
 
                           final isSold = item['status'] == 'Settled';
+                          final needsReview = item['status'] == 'NeedsReview';
                           final isSeller =
                               _chatService.currentUserId != null &&
                               _chatService.currentUserId ==
@@ -1203,7 +1313,21 @@ class _ChatPageState extends State<ChatPage> {
                                     ],
                                   ),
                                 ),
-                                if (isSold)
+                                if (needsReview)
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: Text(
+                                      isArabic
+                                          ? 'مراجعة مطلوبة — الحجز غير مؤكد'
+                                          : 'Needs review — reservation unverified',
+                                      style: TextStyle(
+                                        color: Theme.of(context).colorScheme.error,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  )
+                                else if (isSold)
                                   Align(
                                     alignment: Alignment.centerRight,
                                     child: Text(
@@ -1250,12 +1374,22 @@ class _ChatPageState extends State<ChatPage> {
                   ],
                 ),
               );
+                },
+              );
             },
           ),
-          StreamBuilder<Map<String, dynamic>?>(
-            stream: _chatStream,
-            builder: (context, snapshot) {
-              final data = snapshot.data;
+          StreamBuilder<List<Map<String, dynamic>>>(
+            stream: _ordersStream,
+            builder: (context, orderSnapshot) {
+              final normalizedOrders = orderSnapshot.data ?? const [];
+              return StreamBuilder<List<Map<String, dynamic>>>(
+                stream: _salesStream,
+                builder: (context, salesSnapshot) {
+                  final normalizedSales = salesSnapshot.data ?? const [];
+                  return StreamBuilder<Map<String, dynamic>?>(
+                    stream: _chatStream,
+                    builder: (context, snapshot) {
+                      final data = snapshot.data;
               if (data == null) return const SizedBox.shrink();
 
               final chatType = _chatService.chatTypeFor({
@@ -1271,17 +1405,29 @@ class _ChatPageState extends State<ChatPage> {
               };
 
               final rawItems = data['offerItems'];
-              final items = rawItems is List
+              final legacyItems = rawItems is List
                   ? rawItems
-                        .whereType<Map>()
-                        .map((item) => Map<String, dynamic>.from(item))
-                        .where(
-                          (item) =>
-                              item['status'] != 'Cancelled' &&
-                              item['status'] != 'Settled',
-                        )
-                        .toList()
+                      .whereType<Map>()
+                      .map((item) => Map<String, dynamic>.from(item))
+                      .where((item) =>
+                          item['status'] != 'Cancelled' &&
+                          item['status'] != 'Settled')
+                      .toList()
                   : <Map<String, dynamic>>[];
+              final normalizedActiveItems = normalizedOrders
+                  .where((order) => order['status'] == 'Reserved')
+                  .map((order) => <String, dynamic>{
+                        ...order,
+                        'reservedBy': order['buyerId'],
+                      })
+                  .toList();
+              final legacyActiveItems = legacyItems
+                  .where((item) => item['status'] == 'Reserved')
+                  .toList();
+              final items = mergeChatItems(
+                normalized: normalizedActiveItems,
+                legacy: legacyActiveItems,
+              );
 
               double total = 0;
               for (final item in items) {
@@ -1295,15 +1441,25 @@ class _ChatPageState extends State<ChatPage> {
                   ? rawHistory.whereType<Map>().toList()
                   : <Map>[];
 
-              final soldItems = <Map<String, dynamic>>[];
+              final legacySoldItems = <Map<String, dynamic>>[];
               for (final order in history) {
                 final orderItems = order['items'];
                 if (orderItems is List) {
                   for (final rawItem in orderItems.whereType<Map>()) {
-                    soldItems.add(Map<String, dynamic>.from(rawItem));
+                    legacySoldItems.add(Map<String, dynamic>.from(rawItem));
                   }
                 }
               }
+              final normalizedSoldItems = normalizedSales
+                  .map((sale) => <String, dynamic>{
+                        ...sale,
+                        'itemName': sale['itemName'] ?? sale['name'],
+                      })
+                  .toList();
+              final soldItems = mergeChatItems(
+                normalized: normalizedSoldItems,
+                legacy: legacySoldItems,
+              );
 
               if (items.isEmpty && soldItems.isEmpty) {
                 return const SizedBox.shrink();
@@ -1366,6 +1522,10 @@ class _ChatPageState extends State<ChatPage> {
                     ],
                   ],
                 ),
+                      );
+                    },
+                  );
+                },
               );
             },
           ),
@@ -1384,11 +1544,19 @@ class _ChatPageState extends State<ChatPage> {
                   );
                 }
 
-                if (snapshot.connectionState == ConnectionState.waiting) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
 
                 final messages = snapshot.data ?? const [];
+                if (snapshot.connectionState != ConnectionState.waiting) {
+                  _hasMoreMessages = messages.length >= _messageLimit;
+                  _isLoadingOlderMessages = false;
+                }
+                if (_hasMessagesNotifier.value != messages.isNotEmpty) {
+                  _hasMessagesNotifier.value = messages.isNotEmpty;
+                }
                 if (messages.isNotEmpty) {
                   // Messages visible in the open conversation are read.
                   unawaited(_chatService.markMessagesRead(
@@ -1423,11 +1591,33 @@ class _ChatPageState extends State<ChatPage> {
                   );
                 }
 
+                // Firestore supplies messages oldest-first. Reverse the
+                // displayed list and the scroll direction so a chat opens at
+                // the newest message, with older messages above it.
+                final displayMessages = messages.reversed.toList(
+                  growable: false,
+                );
+
                 return ListView.builder(
+                  controller: _messagesScrollController,
+                  reverse: true,
                   padding: const EdgeInsets.all(16),
-                  itemCount: messages.length,
+                  itemCount: displayMessages.length +
+                      (_isLoadingOlderMessages ? 1 : 0),
                   itemBuilder: (context, index) {
-                    return _buildMessageBubble(context, messages[index]);
+                    if (index == displayMessages.length) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: Center(
+                          child: SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      );
+                    }
+                    return _buildMessageBubble(context, displayMessages[index]);
                   },
                 );
               },
@@ -1438,12 +1628,10 @@ class _ChatPageState extends State<ChatPage> {
               padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
               child: Column(
                 children: [
-                  StreamBuilder<List<Map<String, dynamic>>>(
-                    stream: _messagesStream,
-                    builder: (context, snapshot) {
-                      final messages = snapshot.data ?? const [];
-
-                      if (messages.isNotEmpty) {
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _hasMessagesNotifier,
+                    builder: (context, hasMessages, _) {
+                      if (hasMessages) {
                         return const SizedBox.shrink();
                       }
 

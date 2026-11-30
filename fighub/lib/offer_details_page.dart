@@ -361,6 +361,7 @@ class OfferDetailsPage extends StatelessWidget {
                                       );
 
                                       if (confirmed != true) return;
+                                      if (!await requireRegisteredAccount(context)) return;
 
                                       try {
                                         await OfferService()
@@ -446,12 +447,49 @@ class OfferDetailsPage extends StatelessWidget {
                                   }
 
                                   return OutlinedButton.icon(
-                                    onPressed: null,
-                                    icon: const Icon(
-                                      Icons.hourglass_top,
-                                    ),
+                                    onPressed: () async {
+                                      final confirmed = await showDialog<bool>(
+                                        context: context,
+                                        builder: (dialogContext) => AlertDialog(
+                                          title: const Text('مغادرة قائمة الانتظار؟'),
+                                          content: const Text(
+                                            'هل تريد إلغاء انتظارك على هذه القطعة؟',
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () => Navigator.of(dialogContext).pop(false),
+                                              child: const Text('رجوع'),
+                                            ),
+                                            FilledButton(
+                                              onPressed: () => Navigator.of(dialogContext).pop(true),
+                                              child: const Text('إلغاء الانتظار'),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                      if (confirmed != true) return;
+                                      if (!await requireRegisteredAccount(context)) return;
+                                      try {
+                                        await OfferService().cancelReservation(
+                                          offerId: offerId,
+                                          itemId: item.id!,
+                                        );
+                                        if (!context.mounted) return;
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('تمت مغادرتك لقائمة الانتظار'),
+                                          ),
+                                        );
+                                      } catch (error) {
+                                        if (!context.mounted) return;
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text('تعذر إلغاء الانتظار: $error')),
+                                        );
+                                      }
+                                    },
+                                    icon: const Icon(Icons.hourglass_top),
                                     label: Text(
-                                      'أنت في الانتظار - ترتيبك ${waitingIndex + 1}',
+                                      'في الانتظار #${waitingIndex + 1} - إلغاء',
                                     ),
                                   );
                                 }
