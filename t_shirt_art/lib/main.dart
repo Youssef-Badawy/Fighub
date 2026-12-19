@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -48,13 +49,26 @@ Future<void> main() async {
   ));
 
   if (authManager != null) {
-    unawaited(
-      authManager.load().timeout(const Duration(seconds: 9)).catchError(
-        (Object error, StackTrace stackTrace) {
-          debugPrint('T-Shirt Art background account load failed: $error');
-        },
-      ),
-    );
+    unawaited(() async {
+      // Keep guest browsing available, but never hold the first frame while
+      // Firebase creates or restores the guest session.
+      if (FirebaseAuth.instance.currentUser == null) {
+        try {
+          await FirebaseAuth.instance
+              .signInAnonymously()
+              .timeout(const Duration(seconds: 12));
+        } catch (error) {
+          debugPrint('T-Shirt Art guest session deferred: $error');
+        }
+      }
+
+      try {
+        await authManager.load().timeout(const Duration(seconds: 9));
+      } catch (error, stackTrace) {
+        debugPrint('T-Shirt Art background account load failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+    }());
   }
 }
 
