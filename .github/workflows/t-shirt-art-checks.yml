@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - 't_shirt_art/**'
+      - 'fighub/backend/worker.js'
+      - 'fighub/backend/package.json'
+      - 'fighub/firebase.json'
+      - 'fighub/firestore.rules'
       - '.github/workflows/t-shirt-art-checks.yml'
   workflow_dispatch:
 
@@ -27,6 +31,9 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Validate shared company Worker syntax
+        working-directory: fighub/backend
+        run: npm test
       - run: flutter pub get
       - run: python3 scripts/extract_logo.py
       - run: dart run flutter_launcher_icons
