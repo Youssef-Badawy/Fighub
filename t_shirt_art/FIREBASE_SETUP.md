@@ -1,34 +1,36 @@
-# Firebase setup for T-Shirt Art
+# T-Shirt Art — إنشاء بيئة مستقلة بالكامل
 
-T-Shirt Art has its own Android application identity, but the first version intentionally shares the FigHub Firebase project so the existing printing catalog, business profiles, user roles, and printing orders remain visible to the same accounts.
+> **ممنوع استخدام مشروع Firebase أو Worker أو Cloudinary الخاص بـ FigHub.**
+> يجب إنشاء حسابات/مشاريع وخدمات منفصلة، وعدم نسخ مفاتيح أو بيانات FigHub.
 
-## Register the new Android app
+## 1. Firebase جديد
 
-In Firebase Console, open project `fighub-egypt-2026` and add an Android app with this exact package name:
+1. أنشئ مشروع Firebase جديدًا باسم T-Shirt Art وبمعرّف مشروع مستقل (مثل `t-shirt-art-prod` إذا كان متاحًا).
+2. فعّل Authentication بالمزوّدات المطلوبة، وأنشئ Firestore Database جديدة.
+3. سجّل Android app بالمعرّف `com.tshirtart.app`.
+4. من مجلد `t_shirt_art` شغّل:
+   ```sh
+   dart pub global activate flutterfire_cli
+   flutterfire configure --project=YOUR_T_SHIRT_ART_PROJECT_ID --platforms=android
+   ```
+5. راجع أن `lib/firebase_options.dart` يشير إلى المشروع الجديد فقط، وأن `android/app/google-services.json` (إن أُضيف Google Services plugin) صادر من المشروع الجديد فقط.
+6. أنشئ قواعد Firestore وفهارس مستقلة. لا تنسخ قواعد FigHub كما هي قبل مراجعتها؛ عيّن صلاحيات الأدمن في قاعدة T-Shirt Art الجديدة يدويًا.
 
-```
-com.tshirtart.app
-```
+## 2. تخزين الصور والوسائط
 
-Download the new app's `google-services.json` into `t_shirt_art/android/app/`. Do not copy the FigHub app's file.
+أنشئ Cloudinary cloud وحسابًا/مفاتيح منفصلة لـ T-Shirt Art، مع upload preset ومجلد مستقلين. لا تستخدم cloud `jcfyuify` أو مفاتيح FigHub.
 
-## Regenerate FlutterFire options
+## 3. Worker والإشعارات
 
-From the `t_shirt_art/` directory, run:
+أنشئ Cloudflare Worker جديدًا باسم مستقل مثل `t-shirt-art-api`، واربطه بمشروع Firebase الجديد وبمفاتيح Cloudinary الجديدة. أنشئ إعداد OneSignal منفصلًا إن تقرر استخدام Push. لا تستخدم عنوان Worker الخاص بـ FigHub أو مفاتيحه أو تطبيق OneSignal الخاص به.
 
-```sh
-dart pub global activate flutterfire_cli
-flutterfire configure --project=fighub-egypt-2026 --platforms=android
-```
+## 4. إعداد التطبيق
 
-Select the Android app whose package is `com.tshirtart.app`. Confirm that `lib/firebase_options.dart` now contains the new Android app ID while the Firebase project ID remains `fighub-egypt-2026`.
+- املأ إعدادات Firebase من FlutterFire CLI بعد إنشاء المشروع الجديد.
+- حدّث Cloudinary cloud name وWorker URL في إعدادات T-Shirt Art بعد نشر خدماته المستقلة.
+- لا تضع أسرار Cloudinary أو مفاتيح Worker السرية داخل تطبيق Flutter؛ تحفظ الأسرار في Worker الجديد.
+- ابدأ قاعدة البيانات الجديدة فارغة، وأنشئ حساب أدمن مستقلًا. لا تستورد مستخدمي أو طلبات أو محادثات FigHub.
 
-## Before production
+## 5. بوابة إطلاق إلزامية
 
-- Verify Firebase Authentication providers and anonymous sign-in are enabled.
-- Verify Firestore rules permit the intended printing collections and restrict admin-only catalog writes.
-- Verify push notifications separately; the current Worker and OneSignal integration are shared with FigHub and need an explicit T-Shirt Art routing/configuration decision.
-- Confirm that T-Shirt Art and FigHub should share users and printing data. If a fully isolated customer database is desired, create a separate Firebase project and migrate the printing catalog deliberately instead of changing the project ID casually.
-- Do not deploy modified production Firestore rules as part of this app build.
-
-The checked-in Firebase options are currently copied from FigHub only as a temporary development scaffold. They are not proof that the new Android app has been registered.
+لا تفعّل تسجيل الدخول أو رفع الملفات أو الإشعارات، ولا توزّع نسخة إنتاجية، قبل التأكد من أن Firebase project ID وCloudinary cloud وWorker URL وOneSignal app ID كلها تخص T-Shirt Art. لم يتم نشر أي تغيير على خدمات FigHub الإنتاجية.
