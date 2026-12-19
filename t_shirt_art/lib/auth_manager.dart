@@ -45,7 +45,7 @@ class AuthManager extends ChangeNotifier {
   List<String> get interests => List.unmodifiable(_interests);
 
   void _syncPushIdentity(String userId) {
-    if (userId.isEmpty) return;
+    if (userId.isEmpty || _auth.currentUser?.isAnonymous == true) return;
     unawaited(
       OneSignalService()
           .initialize(userId: userId)
@@ -174,6 +174,7 @@ class AuthManager extends ChangeNotifier {
     }, SetOptions(merge: true));
 
     _isLoggedIn = true;
+    _syncPushIdentity(user.uid);
     _name = name;
     _email = email;
     _phone = phone;
