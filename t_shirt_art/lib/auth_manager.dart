@@ -18,8 +18,6 @@ class AuthManager extends ChangeNotifier {
   AuthManager._internal();
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore =
-      CompanyFirebase.firestore;
   final CloudinaryService _cloudinaryService =
       CloudinaryService();
   final SellerProfileService _sellerProfileService =
