@@ -1,11 +1,6 @@
 name: T-Shirt Art Flutter checks
 
 on:
-  push:
-    branches: [feat/t-shirt-art-standalone]
-    paths:
-      - 't_shirt_art/**'
-      - '.github/workflows/t-shirt-art-checks.yml'
   pull_request:
     paths:
       - 't_shirt_art/**'
@@ -25,6 +20,9 @@ jobs:
         working-directory: t_shirt_art
     steps:
       - uses: actions/checkout@v4
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-cleanup: on-success
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
