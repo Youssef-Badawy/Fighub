@@ -15,6 +15,8 @@ for source in (APP_ROOT / "lib").glob("*.dart"):
         violations.append(f"{source.relative_to(REPO_ROOT)} still has a Worker URL placeholder")
     if "FigHubImagePicker" in text or "fighub_image_picker.dart" in text:
         violations.append(f"{source.relative_to(REPO_ROOT)} still references the old FigHub image picker")
+    if "FigHubInterests" in text:
+        violations.append(f"{source.relative_to(REPO_ROOT)} still references the old FigHub interests helper")
 
 company_firebase = (APP_ROOT / "lib/company_firebase.dart").read_text(encoding="utf-8")
 if "databaseId = 'tshirt-art'" not in company_firebase:
