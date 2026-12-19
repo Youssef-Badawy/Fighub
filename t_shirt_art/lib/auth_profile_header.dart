@@ -2,7 +2,7 @@ import 'company_firebase.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'fighub_image_picker.dart';
+import 'tshirt_art_image_picker.dart';
 
 import 'auth_manager.dart';
 
@@ -39,7 +39,7 @@ class _AuthProfileHeaderState extends State<AuthProfileHeader> {
   Future<void> _changeProfilePhoto() async {
     if (_isUploadingPhoto) return;
     try {
-      final image = await FigHubImagePicker.pickAndCrop(
+      final image = await TShirtArtImagePicker.pickAndCrop(
         context,
         imageQuality: 85,
         maxWidth: 900,
@@ -62,7 +62,7 @@ class _AuthProfileHeaderState extends State<AuthProfileHeader> {
   Future<void> _changeCoverPhoto() async {
     if (_isUploadingCover) return;
     try {
-      final image = await FigHubImagePicker.pickAndCrop(
+      final image = await TShirtArtImagePicker.pickAndCrop(
         context,
         imageQuality: 82,
         maxWidth: 1800,
