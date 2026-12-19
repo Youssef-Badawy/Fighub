@@ -147,7 +147,7 @@ class OfferService {
     } catch (error, stackTrace) {
       // The offer is already hidden from the marketplace. Keep its source
       // documents so cleanup can safely retry on the next app launch.
-      debugPrint('FIGHUB OFFER IMAGE CLEANUP PENDING: $error');
+      debugPrint('T_SHIRT_ART OFFER IMAGE CLEANUP PENDING: $error');
       debugPrintStack(stackTrace: stackTrace);
       return false;
     }
@@ -244,7 +244,7 @@ class OfferService {
       try {
         await deleteOffer(document.id);
       } catch (error, stackTrace) {
-        debugPrint('FIGHUB DELETED OFFER CLEANUP ERROR: $error');
+        debugPrint('T_SHIRT_ART DELETED OFFER CLEANUP ERROR: $error');
         debugPrintStack(stackTrace: stackTrace);
       }
     }
@@ -284,7 +284,7 @@ class OfferService {
 
         final hasMatch = items.any((item) {
           return normalizedInterests.any((interest) {
-            return FigHubInterests.matchesInterest(
+            return TShirtArtInterests.matchesInterest(
               interest: interest,
               category: item.category,
             );
