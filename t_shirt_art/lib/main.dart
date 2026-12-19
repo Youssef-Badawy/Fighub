@@ -1,4 +1,3 @@
-import 'brand_logo.dart';
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -10,6 +9,7 @@ import 'app_localizations.dart';
 import 'app_settings.dart';
 import 'auth_manager.dart';
 import 'auth_page.dart';
+import 'brand_logo.dart';
 import 'chat_list_page.dart';
 import 'firebase_options.dart';
 import 'print_marketplace_page.dart';
