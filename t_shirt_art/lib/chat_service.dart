@@ -33,7 +33,7 @@ class ChatService {
         chatId: chatId,
       );
     } catch (error, stackTrace) {
-      debugPrint('FIGHUB CHAT NOTIFICATION ERROR: $error');
+      debugPrint('T-SHIRT ART CHAT NOTIFICATION ERROR: $error');
       debugPrintStack(stackTrace: stackTrace);
     }
   }
@@ -81,7 +81,7 @@ class ChatService {
             message: message,
           )
           .catchError((Object error, StackTrace stackTrace) {
-        debugPrint('FIGHUB CHAT PUSH ERROR: $error');
+        debugPrint('T-SHIRT ART CHAT PUSH ERROR: $error');
         debugPrintStack(stackTrace: stackTrace);
       }),
     );
@@ -110,11 +110,11 @@ class ChatService {
           chatId: chatId,
           messageId: messageId,
           title: title,
-          message: '${data['productName'] ?? 'FigHub'}: $message',
+          message: '${data['productName'] ?? 'T-Shirt Art'}: $message',
           productId: data['productId'] as String?,
         );
       } catch (error, stackTrace) {
-        debugPrint('FIGHUB BACKGROUND MESSAGE NOTIFICATION ERROR: $error');
+        debugPrint('T-SHIRT ART BACKGROUND MESSAGE NOTIFICATION ERROR: $error');
         debugPrintStack(stackTrace: stackTrace);
       }
     }());
@@ -2315,7 +2315,7 @@ class ChatService {
         }
       });
     } catch (error, stackTrace) {
-      debugPrint('FIGHUB CHAT ITEM RECONCILIATION ERROR: $error');
+      debugPrint('T-SHIRT ART CHAT ITEM RECONCILIATION ERROR: $error');
       debugPrintStack(stackTrace: stackTrace);
     }
   }
