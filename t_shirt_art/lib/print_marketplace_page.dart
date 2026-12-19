@@ -396,115 +396,202 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
       Color(0xFF329FA8),
     ];
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final columns = width < 360 ? 2 : width < 620 ? 3 : width < 900 ? 4 : 5;
-        return GridView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
-          cacheExtent: 420,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            mainAxisExtent: 146,
-          ),
-          itemCount: printCategories.length,
-          itemBuilder: (context, index) {
-            final item = printCategories[index];
-            final name = item['name'] as String;
-            final accent = palette[index % palette.length];
-            final tint = Color.lerp(accent, Colors.white, .89)!;
-            final softTint = Color.lerp(accent, Colors.white, .96)!;
-
-            return Material(
-              color: Colors.transparent,
-              child: Ink(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topRight,
-                    end: Alignment.bottomLeft,
-                    colors: [tint, softTint],
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+          child: Container(
+            width: double.infinity,
+            constraints: const BoxConstraints(minHeight: 142),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [Color(0xFF5146E5), Color(0xFFE84D83)],
+              ),
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF6658E8).withValues(alpha: .22),
+                  blurRadius: 20,
+                  offset: const Offset(0, 9),
+                ),
+              ],
+            ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: -12,
+                  bottom: -24,
+                  child: Icon(
+                    Icons.print_rounded,
+                    size: 112,
+                    color: Colors.white.withValues(alpha: .10),
                   ),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: accent.withValues(alpha: .13)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: accent.withValues(alpha: .10),
-                      blurRadius: 15,
-                      offset: const Offset(0, 6),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .17),
+                        borderRadius: BorderRadius.circular(30),
+                        border: Border.all(color: Colors.white.withValues(alpha: .22)),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 15),
+                          SizedBox(width: 6),
+                          Text(
+                            'مساحة إبداعك',
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'خلّي فكرتك تلبسها! 🎨',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                        height: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'اختار من ${printCategories.length} قسم وابدأ حوّل خيالك لحاجة ملموسة',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: .92),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ],
                 ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(24),
-                  onTap: () => setState(() => _selectedCategory = name),
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        top: -18,
-                        left: -16,
-                        child: Icon(
-                          Icons.auto_awesome_rounded,
-                          size: 76,
-                          color: accent.withValues(alpha: .07),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final columns = width < 360 ? 2 : width < 620 ? 3 : width < 900 ? 4 : 5;
+              return GridView.builder(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+                cacheExtent: 420,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  mainAxisExtent: 146,
+                ),
+                itemCount: printCategories.length,
+                itemBuilder: (context, index) {
+                  final item = printCategories[index];
+                  final name = item['name'] as String;
+                  final accent = palette[index % palette.length];
+                  final tint = Color.lerp(accent, Colors.white, .89)!;
+                  final softTint = Color.lerp(accent, Colors.white, .96)!;
+
+                  return Material(
+                    color: Colors.transparent,
+                    child: Ink(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                          colors: [tint, softTint],
                         ),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: accent.withValues(alpha: .13)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: accent.withValues(alpha: .10),
+                            blurRadius: 15,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
                       ),
-                      Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 66,
-                                height: 66,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [accent, Color.lerp(accent, Colors.black, .13)!],
-                                  ),
-                                  borderRadius: BorderRadius.circular(22),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: accent.withValues(alpha: .24),
-                                      blurRadius: 12,
-                                      offset: const Offset(0, 5),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(24),
+                        onTap: () => setState(() => _selectedCategory = name),
+                        child: Stack(
+                          children: [
+                            Positioned(
+                              top: -18,
+                              left: -16,
+                              child: Icon(
+                                Icons.auto_awesome_rounded,
+                                size: 76,
+                                color: accent.withValues(alpha: .07),
+                              ),
+                            ),
+                            Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 66,
+                                      height: 66,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                          colors: [accent, Color.lerp(accent, Colors.black, .13)!],
+                                        ),
+                                        borderRadius: BorderRadius.circular(22),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: accent.withValues(alpha: .24),
+                                            blurRadius: 12,
+                                            offset: const Offset(0, 5),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Icon(
+                                        _printCategoryIcons[name] ?? Icons.category_outlined,
+                                        size: 35,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 13,
+                                        color: Color(0xFF30294F),
+                                      ),
                                     ),
                                   ],
                                 ),
-                                child: Icon(
-                                  _printCategoryIcons[name] ?? Icons.category_outlined,
-                                  size: 35,
-                                  color: Colors.white,
-                                ),
                               ),
-                              const SizedBox(height: 10),
-                              Text(
-                                name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
-                                  color: Color(0xFF30294F),
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
