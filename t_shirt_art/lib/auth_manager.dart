@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'cloudinary_service.dart';
 import 'seller_profile_service.dart';
+import 'one_signal_service.dart';
 
 class AuthManager extends ChangeNotifier {
   static final AuthManager _instance = AuthManager._internal();
@@ -43,6 +44,17 @@ class AuthManager extends ChangeNotifier {
   bool get isGuest => _auth.currentUser?.isAnonymous ?? false;
   List<String> get interests => List.unmodifiable(_interests);
 
+  void _syncPushIdentity(String userId) {
+    if (userId.isEmpty) return;
+    unawaited(
+      OneSignalService()
+          .initialize(userId: userId)
+          .catchError((Object error, StackTrace stackTrace) {
+        debugPrint('T-Shirt Art push identity sync failed: $error');
+      }),
+    );
+  }
+
   Future<void> load() async {
     final user = _auth.currentUser;
 
@@ -60,6 +72,7 @@ class AuthManager extends ChangeNotifier {
     }
 
     _isLoggedIn = true;
+    _syncPushIdentity(user.uid);
     _email = user.email ?? '';
     _phone = user.phoneNumber ?? '';
     _photoUrl = user.photoURL ?? '';
@@ -191,6 +204,7 @@ class AuthManager extends ChangeNotifier {
     }
 
     _isLoggedIn = true;
+    _syncPushIdentity(user.uid);
     _email = user.email ?? email;
     _phone = user.phoneNumber ?? '';
     _photoUrl = user.photoURL ?? '';
@@ -233,6 +247,11 @@ class AuthManager extends ChangeNotifier {
   Future<void> logout() async {
     if (_auth.currentUser?.isAnonymous == true) return;
 
+    try {
+      await OneSignalService().logout();
+    } catch (error) {
+      debugPrint('T-Shirt Art push logout failed: $error');
+    }
     await _auth.signOut();
     try {
       await _auth.signInAnonymously();
