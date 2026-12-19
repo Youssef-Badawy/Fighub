@@ -87,8 +87,7 @@ class PushNotificationService {
     String userId,
     String token,
   ) async {
-    await _firestore
-        .collection('users')
+    await CompanyFirebase.collection('users')
         .doc(userId)
         .set(
       {
