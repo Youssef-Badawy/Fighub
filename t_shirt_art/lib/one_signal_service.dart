@@ -1,6 +1,7 @@
 import 'package:onesignal_flutter/onesignal_flutter.dart';
 
 class OneSignalService {
+  static bool _initialized = false;
   // A separate OneSignal app registration is required for the Android
   // package com.tshirtart.app. The company can still use one OneSignal
   // organization and shared REST credentials in its Worker.
@@ -16,8 +17,11 @@ class OneSignalService {
   }) async {
     if (!isConfigured || userId.isEmpty) return;
 
-    OneSignal.Debug.setLogLevel(OSLogLevel.verbose);
-    OneSignal.initialize(appId);
+    if (!_initialized) {
+      OneSignal.Debug.setLogLevel(OSLogLevel.verbose);
+      OneSignal.initialize(appId);
+      _initialized = true;
+    }
     await OneSignal.login(userId);
     await OneSignal.Notifications.requestPermission(true);
   }
