@@ -34,6 +34,10 @@ firebase_config = json.loads((APP_ROOT / "firebase.json").read_text(encoding="ut
 if firebase_config.get("firestore", {}).get("database") != "tshirt-art":
     violations.append("T-Shirt Art firebase.json must target only the tshirt-art database")
 
+fighub_config = json.loads((REPO_ROOT / "fighub/firebase.json").read_text(encoding="utf-8"))
+if fighub_config.get("firestore", {}).get("database", "(default)") != "(default)":
+    violations.append("FigHub firebase.json must remain scoped to the default database")
+
 for resource in (APP_ROOT / "android/app/src/main/res").rglob("*.xml"):
     if "fig_hub_splash" in resource.read_text(encoding="utf-8"):
         violations.append(f"{resource.relative_to(REPO_ROOT)} still references the old FigHub splash color")
