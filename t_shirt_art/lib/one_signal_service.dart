@@ -16,7 +16,7 @@ class OneSignalService {
   }) async {
     if (!isConfigured || userId.isEmpty) return;
 
-    OneSignal.Debug.setLogLevel(OSLogLevel.warn);
+    OneSignal.Debug.setLogLevel(OSLogLevel.verbose);
     OneSignal.initialize(appId);
     await OneSignal.login(userId);
     await OneSignal.Notifications.requestPermission(true);
