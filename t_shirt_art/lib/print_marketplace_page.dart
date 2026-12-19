@@ -98,7 +98,7 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
   String? _selectedCategory;
 
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _activeBusinessesStream =
-      _db.collection('print_businesses')
+      CompanyFirebase.collection('print_businesses')
           .where('active', isEqualTo: true)
           .snapshots();
 
@@ -107,7 +107,7 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
   Stream<QuerySnapshot<Map<String, dynamic>>> _productsStreamFor(String category) {
     return _productStreams.putIfAbsent(
       category,
-      () => _db.collection('print_products')
+      () => CompanyFirebase.collection('print_products')
           .where('category', isEqualTo: category)
           .where('active', isEqualTo: true)
           .snapshots(),
@@ -179,7 +179,7 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
 
       if (result != true || !mounted) return;
 
-      final reference = _db.collection('print_businesses').doc(user.uid);
+      final reference = CompanyFirebase.collection('print_businesses').doc(user.uid);
       final existing = await reference.get();
       final businessData = <String, dynamic>{
         'name': name.text.trim(),
@@ -231,11 +231,11 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || user.isAnonymous) return;
     try {
-      final userSnapshot = await _db.collection('users').doc(user.uid).get();
+      final userSnapshot = await CompanyFirebase.collection('users').doc(user.uid).get();
       if (userSnapshot.data()?['role'] != 'admin') {
         throw StateError('هذه اللوحة متاحة لحساب الأدمن فقط.');
       }
-      final businessRef = _db.collection('print_businesses').doc(user.uid);
+      final businessRef = CompanyFirebase.collection('print_businesses').doc(user.uid);
       final businessSnapshot = await businessRef.get();
       if (!businessSnapshot.exists) {
         await businessRef.set({
@@ -277,8 +277,7 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
 
   Future<void> _openOfficialCatalog() async {
     try {
-      final result = await _db
-          .collection('print_businesses')
+      final result = await CompanyFirebase.collection('print_businesses')
           .where('officialCatalog', isEqualTo: true)
           .get();
 
@@ -348,7 +347,7 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
           ),
           if (user != null && !user.isAnonymous)
             StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-              stream: _db.collection('print_businesses').doc(user.uid).snapshots(),
+              stream: CompanyFirebase.collection('print_businesses').doc(user.uid).snapshots(),
               builder: (context, snapshot) {
                 final isBusiness = snapshot.data?.exists == true;
                 return IconButton(
@@ -367,7 +366,7 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
           StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
             stream: user == null || user.isAnonymous
                 ? const Stream<DocumentSnapshot<Map<String, dynamic>>>.empty()
-                : _db.collection('users').doc(user.uid).snapshots(),
+                : CompanyFirebase.collection('users').doc(user.uid).snapshots(),
             builder: (context, snapshot) {
               if (snapshot.data?.data()?['role'] != 'admin') {
                 return const SizedBox.shrink();
@@ -767,7 +766,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
           ? await cloudinary.uploadCatalogImage(selectedImage)
           : await cloudinary.uploadImage(selectedImage);
       uploadedImageUrl = imageUrl;
-      await _db.collection('print_products').add({
+      await CompanyFirebase.collection('print_products').add({
         'sellerId': widget.businessId,
         if (widget.isAdminCatalog) 'catalogOwnerId': widget.businessId,
         if (widget.isAdminCatalog) 'catalogManaged': true,
@@ -922,7 +921,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
       for (var index = 0; index < images.length; index++) {
         final cloudinary = CloudinaryService();
         final imageUrl = await cloudinary.uploadCatalogImage(images[index]);
-        final productRef = _db.collection('print_products').doc();
+        final productRef = CompanyFirebase.collection('print_products').doc();
         try {
           await productRef.set({
           'sellerId': ownerId,
@@ -1140,7 +1139,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
         imageUrl = await CloudinaryService().uploadImage(selectedImage);
         uploadedImageUrl = imageUrl;
       }
-      final request = await _db.collection('print_design_requests').add({
+      final request = await CompanyFirebase.collection('print_design_requests').add({
         'companyId': widget.businessId,
         'companyName': business['name'] ?? '',
         'customerId': user.uid,
@@ -1213,10 +1212,10 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
     if (user.uid == widget.businessId || _busy) return;
 
     setState(() => _busy = true);
-    final orderRef = _db.collection('products').doc();
-    final productRef = _db.collection('print_products').doc(productId);
+    final orderRef = CompanyFirebase.collection('products').doc();
+    final productRef = CompanyFirebase.collection('print_products').doc(productId);
     final chatId = 'printing_${user.uid}_${widget.businessId}';
-    final chatRef = _db.collection('chats').doc(chatId);
+    final chatRef = CompanyFirebase.collection('chats').doc(chatId);
     final reservationRef =
         orderRef.collection('reservations').doc(user.uid);
     final orderProjectionRef =
@@ -1451,7 +1450,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
         title: Text(widget.isAdminCatalog ? 'كتالوج T-Shirt Art الرسمي' : 'T-Shirt Art'),
       ),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: _db.collection('print_businesses').doc(widget.businessId).snapshots(),
+        stream: CompanyFirebase.collection('print_businesses').doc(widget.businessId).snapshots(),
         builder: (context, businessSnapshot) {
           final business = businessSnapshot.data?.data() ?? {};
           return Column(children: [
@@ -1485,7 +1484,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
                 }
 
                 return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                  stream: _db.collection('users').doc(currentUser.uid).snapshots(),
+                  stream: CompanyFirebase.collection('users').doc(currentUser.uid).snapshots(),
                   builder: (context, userSnapshot) {
                     if (!userSnapshot.hasData ||
                         userSnapshot.data?.data()?['role'] == 'admin') {
@@ -1508,7 +1507,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
             ),
             if (_busy) const LinearProgressIndicator(),
             Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: _db.collection('print_products').where('sellerId', isEqualTo: widget.businessId).where('active', isEqualTo: true).snapshots(),
+              stream: CompanyFirebase.collection('print_products').where('sellerId', isEqualTo: widget.businessId).where('active', isEqualTo: true).snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return const Center(child: Text('تعذر تحميل منتجات الشركة'));
@@ -1663,7 +1662,7 @@ class PrintRequestsPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('طلبات التصميم الواردة')),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: CompanyFirebase.firestore.collection('print_design_requests').where('companyId', isEqualTo: companyId).orderBy('createdAt', descending: true).snapshots(),
+        stream: CompanyFirebase.collection('print_design_requests').where('companyId', isEqualTo: companyId).orderBy('createdAt', descending: true).snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) return const Center(child: Text('تعذر تحميل الطلبات'));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
