@@ -12,7 +12,7 @@ class ProductService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
   CollectionReference<Map<String, dynamic>> get _productsCollection {
-    return _firestore.collection('products');
+    return CompanyFirebase.collection('products');
   }
 
   Future<String> addProduct(Product product) async {
