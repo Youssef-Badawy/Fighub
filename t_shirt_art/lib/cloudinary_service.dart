@@ -215,7 +215,7 @@ class CloudinaryService {
     final folder = signatureData['folder'] as String? ?? 'fighub';
 
     if (apiKey.isEmpty || timestamp.isEmpty || signature.isEmpty) {
-      throw StateError('بيانات التوقيع الآمن من خادم FigHub غير مكتملة.');
+      throw StateError('بيانات التوقيع الآمن من خادم T-Shirt Art غير مكتملة.');
     }
 
     final uri = Uri.parse(
@@ -321,7 +321,7 @@ class CloudinaryService {
       try {
         await deleteUnattachedAssets(uploadedUrls);
       } catch (cleanupError, stackTrace) {
-        debugPrint('FIGHUB PARTIAL UPLOAD CLEANUP ERROR: $cleanupError');
+        debugPrint('T-SHIRT ART PARTIAL UPLOAD CLEANUP ERROR: $cleanupError');
         debugPrintStack(stackTrace: stackTrace);
       }
       rethrow;
