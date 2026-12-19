@@ -483,7 +483,10 @@ export default {
       const oneSignalAppId = appId === 't_shirt_art'
         ? env.ONESIGNAL_TSHIRT_ART_APP_ID
         : 'e8996f31-dd11-4713-ae16-5e8e8635e737';
-      if (!oneSignalAppId || !env.ONESIGNAL_REST_API_KEY) {
+      const oneSignalRestApiKey = appId === 't_shirt_art'
+        ? env.ONESIGNAL_TSHIRT_ART_REST_API_KEY
+        : env.ONESIGNAL_REST_API_KEY;
+      if (!oneSignalAppId || !oneSignalRestApiKey) {
         return new Response(
           JSON.stringify({ error: 'Push notifications are not configured for this app' }),
           { status: 503, headers: { 'Content-Type': 'application/json' } },
@@ -497,7 +500,7 @@ export default {
           headers: {
             'Content-Type': 'application/json',
             Authorization:
-              `Key ${env.ONESIGNAL_REST_API_KEY}`,
+              `Key ${oneSignalRestApiKey}`,
           },
           body: JSON.stringify({
             app_id: oneSignalAppId,
