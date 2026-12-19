@@ -1476,24 +1476,33 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
             Builder(
               builder: (context) {
                 final currentUser = FirebaseAuth.instance.currentUser;
-                // The request button belongs on the official admin catalog,
-                // and is intended for registered customers, not the admin owner.
+                // Only registered non-admin customers can request a design.
                 if (!widget.isAdminCatalog ||
                     currentUser == null ||
                     currentUser.isAnonymous ||
                     currentUser.uid == widget.businessId) {
                   return const SizedBox.shrink();
                 }
-                return Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _busy ? null : () => _requestDesign(business),
-                      icon: const Icon(Icons.brush),
-                      label: const Text('اطلب تصميمك من T-Shirt Art'),
-                    ),
-                  ),
+
+                return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                  stream: _db.collection('users').doc(currentUser.uid).snapshots(),
+                  builder: (context, userSnapshot) {
+                    if (!userSnapshot.hasData ||
+                        userSnapshot.data?.data()?['role'] == 'admin') {
+                      return const SizedBox.shrink();
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: _busy ? null : () => _requestDesign(business),
+                          icon: const Icon(Icons.brush),
+                          label: const Text('اطلب تصميمك من T-Shirt Art'),
+                        ),
+                      ),
+                    );
+                  },
                 );
               },
             ),
