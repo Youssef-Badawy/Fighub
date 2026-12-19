@@ -69,9 +69,9 @@ function cloudinaryPublicId(assetUrl) {
   return { resourceType, publicId: decodeURIComponent(publicParts.join('/')) };
 }
 
-async function deleteCloudinaryAsset(assetUrl, env, expectedFolder = 'fighub') {
+async function deleteCloudinaryAsset(assetUrl, env, expectedFolders = ['fighub']) {
   const { resourceType, publicId } = cloudinaryPublicId(assetUrl);
-  if (!publicId.startsWith(`${expectedFolder}/`)) {
+  if (!expectedFolders.some((folder) => publicId.startsWith(`${folder}/`))) {
     throw new Error('Cloudinary asset is outside the requested app folder');
   }
   if (!env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET) {
@@ -198,7 +198,9 @@ async function handleCloudinaryDeletion(body, payload, idToken, env) {
     });
   }
   const databaseId = appId === 't_shirt_art' ? 'tshirt-art' : '(default)';
-  const expectedFolder = appId === 't_shirt_art' ? 't_shirt_art' : 'fighub';
+  const expectedFolders = appId === 't_shirt_art'
+    ? ['t_shirt_art']
+    : ['fighub', 'fighub_catalog', 'fighub_products'];
   const { ownerType, ownerId } = body;
   if (!ownerId || !['product', 'offer'].includes(ownerType)) {
     return new Response(JSON.stringify({ error: 'Invalid deletion request' }), {
@@ -289,7 +291,7 @@ async function handleCloudinaryDeletion(body, payload, idToken, env) {
   }
 
   for (const assetUrl of requestedUrls) {
-    await deleteCloudinaryAsset(assetUrl, env, expectedFolder);
+    await deleteCloudinaryAsset(assetUrl, env, expectedFolders);
   }
 
   return new Response(JSON.stringify({
