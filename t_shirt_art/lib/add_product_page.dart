@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'interests.dart';
 import 'package:image_picker/image_picker.dart';
 
-import 'fighub_image_picker.dart';
+import 'tshirt_art_image_picker.dart';
 
 import 'app_localizations.dart';
 import 'auth_guard.dart';
@@ -56,7 +56,7 @@ class _AddProductPageState extends State<AddProductPage> {
 
   Future<void> _pickImages() async {
     try {
-      final images = await FigHubImagePicker.pickAndCropMultiple(
+      final images = await TShirtArtImagePicker.pickAndCropMultiple(
         context,
         imageQuality: 85,
         maxWidth: 2500,
