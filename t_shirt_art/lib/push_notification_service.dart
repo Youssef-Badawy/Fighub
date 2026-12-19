@@ -8,8 +8,6 @@ class PushNotificationService {
   final FirebaseMessaging _messaging =
       FirebaseMessaging.instance;
 
-  final FirebaseFirestore _firestore =
-      CompanyFirebase.firestore;
 
   final FirebaseAuth _auth =
       FirebaseAuth.instance;
