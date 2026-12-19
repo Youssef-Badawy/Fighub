@@ -188,14 +188,12 @@ class ProfilePage extends StatelessWidget {
               final user = FirebaseAuth.instance.currentUser;
 
               if (user == null) {
-                return CompanyFirebase.firestore
-                    .collection('users')
+                return CompanyFirebase.collection('users')
                     .doc('__no_user__')
                     .get();
               }
 
-              return CompanyFirebase.firestore
-                  .collection('users')
+              return CompanyFirebase.collection('users')
                   .doc(user.uid)
                   .get();
             }(),
@@ -344,8 +342,7 @@ Future<void> _editShippingWhatsappNumber(
   final controller = TextEditingController();
 
   try {
-    final reference = CompanyFirebase.firestore
-        .collection('app_config')
+    final reference = CompanyFirebase.collection('app_config')
         .doc('shipping');
     final snapshot = await reference.get();
     controller.text = (snapshot.data()?['whatsappNumber'] ?? '').toString();
