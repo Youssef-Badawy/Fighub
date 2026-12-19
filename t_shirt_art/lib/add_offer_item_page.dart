@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import 'fighub_image_picker.dart';
+import 'tshirt_art_image_picker.dart';
 import 'auth_guard.dart';
 
 import 'interests.dart';
@@ -56,7 +56,7 @@ class _AddOfferItemPageState extends State<AddOfferItemPage> {
   }
 
   Future<void> _pickImages() async {
-    final images = await FigHubImagePicker.pickAndCropMultiple(
+    final images = await TShirtArtImagePicker.pickAndCropMultiple(
       context,
       imageQuality: 85,
       maxWidth: 2500,
