@@ -1,4 +1,4 @@
-class FigHubInterests {
+class TShirtArtInterests {
   static const List<String> all = [
     'Marvel',
     'DC',
