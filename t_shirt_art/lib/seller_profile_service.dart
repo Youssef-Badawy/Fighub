@@ -60,7 +60,7 @@ class SellerProfileService {
 
   CollectionReference<Map<String, dynamic>>
       get _sellerProfilesCollection {
-    return _firestore.collection('seller_profiles');
+    return CompanyFirebase.collection('seller_profiles');
   }
 
   Future<void> saveMyProfile({
