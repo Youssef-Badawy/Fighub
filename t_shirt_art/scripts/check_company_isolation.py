@@ -56,8 +56,12 @@ for expected in (
         violations.append(f"Shared Worker catalog isolation is missing: {expected}")
 
 firebase_config = json.loads((APP_ROOT / "firebase.json").read_text(encoding="utf-8"))
-if firebase_config.get("firestore", {}).get("database") != "(default)" or firebase_config.get("firestore", {}).get("rules") != "../fighub/firestore.rules":
-    violations.append("T-Shirt Art rules deployment must target the shared default database and combined rules file")
+if firebase_config.get("firestore", {}).get("database") != "(default)" or firebase_config.get("firestore", {}).get("rules") != "firestore.rules":
+    violations.append("T-Shirt Art Firebase config must target the default database and its local combined rules copy")
+if (APP_ROOT / "firestore.rules").read_text(encoding="utf-8") != (REPO_ROOT / "fighub/firestore.rules").read_text(encoding="utf-8"):
+    violations.append("T-Shirt Art and FigHub Firebase configs must deploy identical combined Firestore rules")
+if (APP_ROOT / "firestore.indexes.json").read_text(encoding="utf-8") != (REPO_ROOT / "fighub/firestore.indexes.json").read_text(encoding="utf-8"):
+    violations.append("T-Shirt Art and FigHub Firebase configs must deploy identical combined Firestore indexes")
 
 fighub_config = json.loads((REPO_ROOT / "fighub/firebase.json").read_text(encoding="utf-8"))
 if fighub_config.get("firestore", {}).get("database", "(default)") != "(default)":
