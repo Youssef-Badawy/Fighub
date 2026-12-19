@@ -12,4 +12,9 @@ if not data.startswith(bytes.fromhex("ffd8ff")):
 output = Path("assets/tshirt_art_logo.jpg")
 output.parent.mkdir(parents=True, exist_ok=True)
 output.write_bytes(data)
+
+splash_dir = Path("android/app/src/main/res/drawable-nodpi")
+splash_dir.mkdir(parents=True, exist_ok=True)
+(splash_dir / "tshirt_art_logo.jpg").write_bytes(data)
+
 print(f"Extracted T-Shirt Art logo: {output} ({len(data)} bytes)")
