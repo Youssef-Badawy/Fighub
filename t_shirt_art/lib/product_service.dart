@@ -1,3 +1,4 @@
+import 'company_firebase.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -6,7 +7,7 @@ import 'product_model.dart';
 import 'cloudinary_service.dart';
 
 class ProductService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseFirestore _firestore = CompanyFirebase.firestore;
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
