@@ -1,0 +1,47 @@
+from pathlib import Path
+import json
+import re
+import sys
+
+APP_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = APP_ROOT.parent
+violations = []
+
+for source in (APP_ROOT / "lib").glob("*.dart"):
+    text = source.read_text(encoding="utf-8")
+    if source.name != "company_firebase.dart" and re.search(r"FirebaseFirestore\\.instance\\b", text):
+        violations.append(f"{source.relative_to(REPO_ROOT)} uses the default Firestore instance")
+    if "REPLACE_WITH_T_SHIRT_ART_WORKER_URL" in text:
+        violations.append(f"{source.relative_to(REPO_ROOT)} still has a Worker URL placeholder")
+    if "FigHubImagePicker" in text or "fighub_image_picker.dart" in text:
+        violations.append(f"{source.relative_to(REPO_ROOT)} still references the old FigHub image picker")
+
+company_firebase = (APP_ROOT / "lib/company_firebase.dart").read_text(encoding="utf-8")
+if "databaseId = 'tshirt-art'" not in company_firebase:
+    violations.append("CompanyFirebase must point to the named tshirt-art database")
+
+cloudinary = (APP_ROOT / "lib/cloudinary_service.dart").read_text(encoding="utf-8")
+for expected in ("jcfyuify", "appId': 't_shirt_art'", "fighub.youssef-khaled-badawy.workers.dev"):
+    if expected not in cloudinary:
+        violations.append(f"Cloudinary integration is missing expected shared-service setting: {expected}")
+
+worker = (REPO_ROOT / "fighub/backend/worker.js").read_text(encoding="utf-8")
+for expected in ("tshirt-art", "t_shirt_art", "ONESIGNAL_TSHIRT_ART_APP_ID", "ONESIGNAL_TSHIRT_ART_REST_API_KEY"):
+    if expected not in worker:
+        violations.append(f"Shared Worker is missing app-scoped routing: {expected}")
+
+firebase_config = json.loads((APP_ROOT / "firebase.json").read_text(encoding="utf-8"))
+if firebase_config.get("firestore", {}).get("database") != "tshirt-art":
+    violations.append("T-Shirt Art firebase.json must target only the tshirt-art database")
+
+android_gradle = (APP_ROOT / "android/app/build.gradle.kts").read_text(encoding="utf-8")
+if 'applicationId = "com.tshirtart.app"' not in android_gradle:
+    violations.append("Android applicationId must remain com.tshirtart.app")
+
+if violations:
+    print("Company isolation checks failed:")
+    for violation in violations:
+        print(f"- {violation}")
+    sys.exit(1)
+
+print("Company isolation checks passed.")
