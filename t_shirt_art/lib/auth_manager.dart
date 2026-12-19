@@ -107,6 +107,16 @@ class AuthManager extends ChangeNotifier {
         _bio = '';
         _coverUrl = '';
         _interests = [];
+        if (!user.isAnonymous) {
+          await _firestore.collection('users').doc(user.uid).set({
+            'name': _name,
+            'email': _email,
+            'phone': _phone,
+            'photoUrl': _photoUrl,
+            'role': 'user',
+            'createdAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        }
       }
     } catch (_) {
       _name = user.displayName ?? '';
@@ -170,6 +180,7 @@ class AuthManager extends ChangeNotifier {
       'bio': _bio,
       'coverUrl': _coverUrl,
       'interests': interests,
+      'role': 'user',
       'createdAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
 
@@ -238,6 +249,14 @@ class AuthManager extends ChangeNotifier {
       _bio = '';
       _coverUrl = '';
       _interests = [];
+      await _firestore.collection('users').doc(user.uid).set({
+        'name': _name,
+        'email': _email,
+        'phone': _phone,
+        'photoUrl': _photoUrl,
+        'role': 'user',
+        'createdAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
     }
 
     await _syncSellerProfile();
