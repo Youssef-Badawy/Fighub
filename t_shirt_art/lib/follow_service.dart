@@ -23,16 +23,14 @@ class FollowService {
       throw StateError('User must be signed in.');
     }
 
-    return _firestore
-        .collection('users')
+    return CompanyFirebase.collection('users')
         .doc(user.uid)
         .collection('following');
   }
 
   CollectionReference<Map<String, dynamic>>
       _followersCollection(String userId) {
-    return _firestore
-        .collection('users')
+    return CompanyFirebase.collection('users')
         .doc(userId)
         .collection('followers');
   }
@@ -207,8 +205,7 @@ class FollowService {
       return Stream<List<String>>.value(const []);
     }
 
-    return _firestore
-        .collection('users')
+    return CompanyFirebase.collection('users')
         .doc(userId)
         .collection('following')
         .snapshots()
@@ -238,8 +235,7 @@ class FollowService {
       return Stream<int>.value(0);
     }
 
-    return _firestore
-        .collection('users')
+    return CompanyFirebase.collection('users')
         .doc(userId)
         .collection('following')
         .snapshots()
