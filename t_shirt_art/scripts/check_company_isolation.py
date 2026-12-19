@@ -69,7 +69,7 @@ if 'applicationId = "com.tshirtart.app"' not in android_gradle:
 
 for source in (APP_ROOT / "lib").rglob("*.dart"):
     content = source.read_text(encoding="utf-8")
-    if re.search(r"(?:_firestore|_db)\\s*\\.collection\\s*\\(", content):
+    if re.search(r"(?:_firestore|_db)\s*\.collection\s*\(", content):
         violations.append(f"{source.relative_to(REPO_ROOT)} still accesses an un-namespaced root collection")
     if "CompanyFirebase.firestore.collection(" in content:
         violations.append(f"{source.relative_to(REPO_ROOT)} bypasses the T-Shirt Art collection namespace")
