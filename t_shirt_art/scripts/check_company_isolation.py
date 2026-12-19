@@ -44,7 +44,7 @@ for expected in (
     "purpose === 'catalog'",
     "Administrator role required for catalog uploads",
     "readFirestoreDocument(",
-    "'tshirt-art'",
+    "'(default)'",
     "t_shirt_art/catalog",
     "t_shirt_art/uploads",
 ):
