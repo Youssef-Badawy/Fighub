@@ -19,6 +19,7 @@ class OneSignalService {
     OneSignal.Debug.setLogLevel(OSLogLevel.warn);
     OneSignal.initialize(appId);
     await OneSignal.login(userId);
+    await OneSignal.Notifications.requestPermission(true);
   }
 
   Future<void> requestPermission() async {
