@@ -1679,8 +1679,27 @@ service cloud.firestore {
                         && resource.data.stockQuantity > 0
                         && request.resource.data.stockQuantity
                            == resource.data.stockQuantity - 1
+                        && request.resource.data.lastOrderId is string
+                        && !exists(
+                          /databases/$(database)/documents/tshirt_art_products/$(request.resource.data.lastOrderId)
+                        )
+                        && existsAfter(
+                          /databases/$(database)/documents/tshirt_art_products/$(request.resource.data.lastOrderId)
+                        )
+                        && getAfter(
+                          /databases/$(database)/documents/tshirt_art_products/$(request.resource.data.lastOrderId)
+                        ).data.productType == 'print_order'
+                        && getAfter(
+                          /databases/$(database)/documents/tshirt_art_products/$(request.resource.data.lastOrderId)
+                        ).data.sourcePrintProductId == printProductId
+                        && getAfter(
+                          /databases/$(database)/documents/tshirt_art_products/$(request.resource.data.lastOrderId)
+                        ).data.buyerId == request.auth.uid
+                        && getAfter(
+                          /databases/$(database)/documents/tshirt_art_products/$(request.resource.data.lastOrderId)
+                        ).data.sellerId == resource.data.sellerId
                         && request.resource.data.diff(resource.data)
-                           .affectedKeys().hasOnly(['stockQuantity', 'updatedAt'])
+                           .affectedKeys().hasOnly(['stockQuantity', 'lastOrderId', 'updatedAt'])
                       )
                     );
       allow delete: if false;
