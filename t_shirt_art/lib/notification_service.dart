@@ -10,8 +10,7 @@ class NotificationService {
 
   CollectionReference<Map<String, dynamic>>
       _notificationsCollection(String userId) {
-    return _firestore
-        .collection('users')
+    return CompanyFirebase.collection('users')
         .doc(userId)
         .collection('notifications');
   }
