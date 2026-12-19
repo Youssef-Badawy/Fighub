@@ -55,7 +55,7 @@ class _TShirtArtBootstrapState extends State<TShirtArtBootstrap> {
     try {
       await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform,
-      );
+      ).timeout(const Duration(seconds: 15));
       firebaseReady = true;
     } catch (error, stackTrace) {
       startupError = error.toString();
