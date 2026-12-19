@@ -55,6 +55,12 @@ The combined rules and indexes are mirrored between `fighub/` and `t_shirt_art/`
 
 Both apps share Firebase project `fighub-egypt-2026`, Firebase Authentication, and Firestore `(default)`. T-Shirt Art top-level collections use the `tshirt_art_` prefix. This is logical namespacing, not a hard client security boundary: records already exposed by FigHub rules to authenticated users may also be reachable by the same UID through another client. A hard boundary requires a separate Firebase project/default database or a separately billed named database.
 
+## Additional security fix — print stock checkout
+
+The print marketplace checkout writes a new `tshirt_art_products/{orderId}` order document and decrements `tshirt_art_print_products/{productId}.stockQuantity` in the same Firestore transaction. The rules now require the stock update's `lastOrderId` to point to a newly created matching print order for the authenticated buyer and the same seller/product. This also permits the legitimate `lastOrderId` field update that the checkout already performs.
+
+The static isolation checker now guards these rule conditions. Validation is running in [T-Shirt Art Flutter checks — run 159](https://github.com/Youssef-Badawy/Fighub/actions/runs/50498563447); do not treat it as passed until GitHub reports success.
+
 ## Device validation before release
 
 - Sign-in/sign-out and same-account behavior in both apps.
