@@ -8,9 +8,9 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 class CloudinaryService {
-  static const String _cloudName = 'REPLACE_WITH_T_SHIRT_ART_CLOUDINARY_CLOUD';
+  static const String _cloudName = 'jcfyuify';
   static const String _workerUrl =
-      'https://REPLACE_WITH_T_SHIRT_ART_WORKER_URL';
+      'https://fighub.youssef-khaled-badawy.workers.dev';
 
   static const int _maxImageBytes = 25 * 1024 * 1024;
   static const int _maxVideoBytes = 100 * 1024 * 1024;
@@ -94,7 +94,7 @@ class CloudinaryService {
             'Content-Type': 'application/json',
             'Authorization': 'Bearer $idToken',
           },
-          body: jsonEncode(body),
+          body: jsonEncode({...body, 'appId': 't_shirt_art'}),
         )
         .timeout(const Duration(seconds: 30));
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -151,6 +151,7 @@ class CloudinaryService {
             },
             body: jsonEncode({
               'action': 'signCloudinaryUpload',
+              'appId': 't_shirt_art',
               'resourceType': resourceType,
               'purpose': purpose,
             }),
