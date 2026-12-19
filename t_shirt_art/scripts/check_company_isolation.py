@@ -25,6 +25,12 @@ for expected in ("jcfyuify", "appId': 't_shirt_art'", "fighub.youssef-khaled-bad
     if expected not in cloudinary:
         violations.append(f"Cloudinary integration is missing expected shared-service setting: {expected}")
 
+rules = (APP_ROOT / "firestore.rules").read_text(encoding="utf-8")
+if "officialCatalog" not in rules or ".data.get('role', 'user') != 'admin'" not in rules:
+    violations.append("Design requests must be customer-only and target the app's official admin catalog")
+if "request.resource.data.imageUrl.size() > 0" in rules:
+    violations.append("Design request reference images must remain optional")
+
 worker = (REPO_ROOT / "fighub/backend/worker.js").read_text(encoding="utf-8")
 for expected in ("tshirt-art", "t_shirt_art", "ONESIGNAL_TSHIRT_ART_APP_ID", "ONESIGNAL_TSHIRT_ART_REST_API_KEY"):
     if expected not in worker:
