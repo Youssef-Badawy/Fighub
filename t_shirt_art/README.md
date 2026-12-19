@@ -1,21 +1,26 @@
 # T-Shirt Art
 
-Standalone Flutter application for the T-Shirt Art printing marketplace.
+تطبيق Flutter مستقل من ناحية المنتج والواجهة، وهو تطبيق ضمن منظومة الشركة المشتركة.
 
-## Product direction
-- Arabic-first, with English available in settings.
-- Dedicated printing marketplace only; no FigHub regular products or group offers.
-- Printing-only UI and workflows, implemented in a separate app codebase.
-- Independent Android application ID: `com.tshirtart.app`.
-- Brand palette sampled from the supplied logo: royal blue, burgundy, warm gold.
+## اتجاه المنتج
+- واجهة عربية أولًا مع إمكانية التبديل للإنجليزية من الإعدادات.
+- سوق للطباعة والتصميم فقط؛ لا يعرض منتجات FigHub العادية أو العروض الجماعية.
+- محادثات وطلبات الطباعة ضمن نطاق T-Shirt Art.
+- Android application ID مستقل: `com.tshirtart.app`.
+- ألوان الهوية مستوحاة من الشعار المقدم: الأزرق الملكي والعنابي والذهبي الدافئ.
 
-## Strict backend isolation
-T-Shirt Art must have its own Firebase project, Authentication users, Firestore database/rules/indexes, Cloudinary cloud and credentials, Cloudflare Worker, and OneSignal app/configuration. No FigHub project IDs, API keys, Worker endpoints, Cloudinary credentials, user records, chat data, orders, or notifications may be reused.
+## بنية الشركة المشتركة
+- Firebase project المشترك: `fighub-egypt-2026`.
+- Firebase Authentication مشترك لتسجيل دخول موحد، وبالتالي يمكن لنفس المستخدم استخدام نفس UID في التطبيقات.
+- Cloudinary cloud المشترك: `jcfyuify`، مع مجلد مستقل `t_shirt_art/`.
+- Cloudflare Worker ومزود الإشعارات مشتركان مع مسارات/وسوم ونطاقات صلاحيات مستقلة لكل تطبيق.
+- بيانات المنتجات والطلبات والمحادثات والصلاحيات الخاصة بـ T-Shirt Art يجب أن تبقى ضمن نطاق `t_shirt_art` ولا تختلط ببيانات FigHub.
+- تسجيل Android app منفصل داخل مشروع Firebase نفسه مطلوب لتطبيق `com.tshirtart.app`؛ لا تنسخ Android appId الخاص بـ FigHub.
 
-Firebase options are intentionally unconfigured in this branch. Backend startup must not be considered ready until a new Firebase project is created and FlutterFire CLI generates T-Shirt Art-only options. The Firebase setup guide describes the independent setup sequence.
+## الإعداد والبناء
+راجع `FIREBASE_SETUP.md` لخطوات تسجيل التطبيق داخل مشروع الشركة المشترك ومراجعة حدود البيانات والصلاحيات.
 
-## Build
-From this directory:
+أوامر البناء:
 ```sh
 flutter pub get
 flutter analyze
@@ -23,4 +28,4 @@ flutter test
 flutter build apk --debug
 ```
 
-A debug APK built before backend setup is UI/build verification only; authentication, catalog, uploads, chat, and push are not ready for device acceptance.
+لا تعتبر نجاح بناء APK دليلًا على جاهزية تسجيل الدخول أو الرفع أو المحادثات أو الإشعارات؛ يجب اختبار تكاملها مع خدمات الشركة بعد ضبط إعداد التطبيق ومراجعة قواعد الأمان.
