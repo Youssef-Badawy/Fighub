@@ -3,7 +3,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    match /products/{productId} {
+    match /tshirt_art_products/{productId} {
 
       allow read: if request.auth != null;
 
@@ -17,16 +17,16 @@ service cloud.firestore {
                         && request.resource.data.status == 'Reserved'
                         && request.resource.data.sourcePrintProductId is string
                         && exists(
-                          /databases/$(database)/documents/print_products/$(request.resource.data.sourcePrintProductId)
+                          /databases/$(database)/documents/tshirt_art_print_products/$(request.resource.data.sourcePrintProductId)
                         )
                         && get(
-                          /databases/$(database)/documents/print_products/$(request.resource.data.sourcePrintProductId)
+                          /databases/$(database)/documents/tshirt_art_print_products/$(request.resource.data.sourcePrintProductId)
                         ).data.sellerId == request.resource.data.sellerId
                         && getAfter(
-                          /databases/$(database)/documents/print_products/$(request.resource.data.sourcePrintProductId)
+                          /databases/$(database)/documents/tshirt_art_print_products/$(request.resource.data.sourcePrintProductId)
                         ).data.stockQuantity
                            == get(
-                             /databases/$(database)/documents/print_products/$(request.resource.data.sourcePrintProductId)
+                             /databases/$(database)/documents/tshirt_art_print_products/$(request.resource.data.sourcePrintProductId)
                            ).data.stockQuantity - 1
                       )
                     );
@@ -76,13 +76,13 @@ service cloud.firestore {
                     && resource.data.get('status', 'Available') == 'Available';
     }
 
-    match /app_config/{configId} {
+    match /tshirt_art_app_config/{configId} {
       allow get: if request.auth != null && configId == 'shipping';
       allow list: if false;
 
       allow create, update: if request.auth != null
                             && configId == 'shipping'
-                            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+                            && get(/databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)).data.role == 'admin'
                             && request.resource.data.keys().hasOnly(['whatsappNumber'])
                             && request.resource.data.whatsappNumber is string
                             && request.resource.data.whatsappNumber.matches('^[0-9]{10,15}$');
@@ -90,13 +90,13 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    match /users/{userId} {
+    match /tshirt_art_users/{userId} {
 
       allow read: if request.auth != null
                     && (
                       request.auth.uid == userId
                       || get(
-                        /databases/$(database)/documents/users/$(request.auth.uid)
+                        /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                       ).data.role == 'admin'
                     );
 
@@ -145,18 +145,18 @@ service cloud.firestore {
                         (
                           request.resource.data.chatId is string
                           && exists(
-                            /databases/$(database)/documents/chats/$(request.resource.data.chatId)
+                            /databases/$(database)/documents/tshirt_art_chats/$(request.resource.data.chatId)
                           )
                           && request.auth.uid in get(
-                            /databases/$(database)/documents/chats/$(request.resource.data.chatId)
+                            /databases/$(database)/documents/tshirt_art_chats/$(request.resource.data.chatId)
                           ).data.participants
                           && userId in get(
-                            /databases/$(database)/documents/chats/$(request.resource.data.chatId)
+                            /databases/$(database)/documents/tshirt_art_chats/$(request.resource.data.chatId)
                           ).data.participants
                         )
                         ||
                         exists(
-                          /databases/$(database)/documents/users/$(userId)/followers/$(request.auth.uid)
+                          /databases/$(database)/documents/tshirt_art_users/$(userId)/followers/$(request.auth.uid)
                         )
                       );
 
@@ -202,7 +202,7 @@ service cloud.firestore {
     }
 
 
-    match /seller_profiles/{sellerId} {
+    match /tshirt_art_seller_profiles/{sellerId} {
 
       allow read: if request.auth != null;
 
@@ -213,7 +213,7 @@ service cloud.firestore {
                         'isAdmin', 'isVerified', 'verifiedUntil'
                       ])
                       || get(
-                        /databases/$(database)/documents/users/$(request.auth.uid)
+                        /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                       ).data.role == 'admin'
                     );
 
@@ -227,14 +227,14 @@ service cloud.firestore {
                            ])
                       )
                       || get(
-                        /databases/$(database)/documents/users/$(request.auth.uid)
+                        /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                       ).data.role == 'admin'
                     );
 
       allow delete: if false;
     }
 
-    match /seller_reviews/{reviewId} {
+    match /tshirt_art_seller_reviews/{reviewId} {
       allow read: if request.auth != null;
       allow create: if request.auth != null
                     && request.resource.data.reviewerId == request.auth.uid
@@ -249,21 +249,21 @@ service cloud.firestore {
                     && request.resource.data.createdAt == request.time
                     && reviewId == request.resource.data.sellerId + '_' + request.auth.uid
                     && exists(
-                      /databases/$(database)/documents/products/$(request.resource.data.productId)
+                      /databases/$(database)/documents/tshirt_art_products/$(request.resource.data.productId)
                     )
                     && get(
-                      /databases/$(database)/documents/products/$(request.resource.data.productId)
+                      /databases/$(database)/documents/tshirt_art_products/$(request.resource.data.productId)
                     ).data.sellerId == request.resource.data.sellerId
                     && get(
-                      /databases/$(database)/documents/products/$(request.resource.data.productId)
+                      /databases/$(database)/documents/tshirt_art_products/$(request.resource.data.productId)
                     ).data.soldTo == request.auth.uid
                     && get(
-                      /databases/$(database)/documents/products/$(request.resource.data.productId)
+                      /databases/$(database)/documents/tshirt_art_products/$(request.resource.data.productId)
                     ).data.status == 'Sold';
       allow update, delete: if false;
     }
 
-    match /offers/{offerId} {
+    match /tshirt_art_offers/{offerId} {
 
       allow read: if request.auth != null;
 
@@ -287,7 +287,7 @@ service cloud.firestore {
 
         allow create: if request.auth != null
                       && get(
-                        /databases/$(database)/documents/offers/$(offerId)
+                        /databases/$(database)/documents/tshirt_art_offers/$(offerId)
                       ).data.sellerId
                          == request.auth.uid;
 
@@ -295,7 +295,7 @@ service cloud.firestore {
                       && (
                         (
                           get(
-                            /databases/$(database)/documents/offers/$(offerId)
+                            /databases/$(database)/documents/tshirt_art_offers/$(offerId)
                           ).data.sellerId == request.auth.uid
                           && resource.data.status == 'Reserved'
                           && resource.data.reservedBy is string
@@ -304,13 +304,13 @@ service cloud.firestore {
                              == resource.data.reservedBy
                           && request.resource.data.soldAt == request.time
                           && getAfter(
-                            /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)/reservations/$(resource.data.reservedBy)
+                            /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)/reservations/$(resource.data.reservedBy)
                           ).data.userId == resource.data.reservedBy
                           && getAfter(
-                            /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)/reservations/$(resource.data.reservedBy)
+                            /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)/reservations/$(resource.data.reservedBy)
                           ).data.status == 'Settled'
                           && getAfter(
-                            /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)/reservations/$(resource.data.reservedBy)
+                            /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)/reservations/$(resource.data.reservedBy)
                           ).data.settledAt == request.time
                           && request.resource.data.diff(resource.data)
                              .affectedKeys()
@@ -336,7 +336,7 @@ service cloud.firestore {
                         ||
                         (
                           get(
-                            /databases/$(database)/documents/offers/$(offerId)
+                            /databases/$(database)/documents/tshirt_art_offers/$(offerId)
                           ).data.get('isDeleted', false) != true
                           && resource.data.status
                              == 'Available'
@@ -360,11 +360,11 @@ service cloud.firestore {
                             )
                           )
                           && getAfter(
-                               /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)/reservations/$(request.auth.uid)
+                               /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)/reservations/$(request.auth.uid)
                              ).data.userId
                              == request.auth.uid
                           && getAfter(
-                               /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)/reservations/$(request.auth.uid)
+                               /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)/reservations/$(request.auth.uid)
                              ).data.status
                              == 'Active'
                           && request.resource.data.diff(resource.data)
@@ -380,7 +380,7 @@ service cloud.firestore {
                         ||
                         (
                           get(
-                            /databases/$(database)/documents/offers/$(offerId)
+                            /databases/$(database)/documents/tshirt_art_offers/$(offerId)
                           ).data.get('isDeleted', false) != true
                           && resource.data.status
                              == 'Reserved'
@@ -397,11 +397,11 @@ service cloud.firestore {
                              ]
                              == request.auth.uid
                           && getAfter(
-                               /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)/reservations/$(request.auth.uid)
+                               /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)/reservations/$(request.auth.uid)
                              ).data.userId
                              == request.auth.uid
                           && getAfter(
-                               /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)/reservations/$(request.auth.uid)
+                               /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)/reservations/$(request.auth.uid)
                              ).data.status
                              == 'Waiting'
                           && request.resource.data.diff(resource.data)
@@ -414,11 +414,11 @@ service cloud.firestore {
 
         allow delete: if request.auth != null
                       && get(
-                        /databases/$(database)/documents/offers/$(offerId)
+                        /databases/$(database)/documents/tshirt_art_offers/$(offerId)
                       ).data.sellerId == request.auth.uid
                       && (
                         get(
-                          /databases/$(database)/documents/offers/$(offerId)
+                          /databases/$(database)/documents/tshirt_art_offers/$(offerId)
                         ).data.get('isDeleted', false) == true
                         ||
                         (
@@ -434,7 +434,7 @@ service cloud.firestore {
                         request.auth.uid == reservationId
                         ||
                         get(
-                          /databases/$(database)/documents/offers/$(offerId)
+                          /databases/$(database)/documents/tshirt_art_offers/$(offerId)
                         ).data.sellerId
                            == request.auth.uid
                       );
@@ -444,7 +444,7 @@ service cloud.firestore {
                         && request.resource.data.userId
                            == request.auth.uid
                         && get(
-                          /databases/$(database)/documents/offers/$(offerId)
+                          /databases/$(database)/documents/tshirt_art_offers/$(offerId)
                         ).data.get('isDeleted', false) != true
                         && (
                           request.resource.data.status
@@ -466,10 +466,10 @@ service cloud.firestore {
                                 && request.resource.data.status == 'Active'
                                 && request.resource.data.cancelledAt == null
                                 && getAfter(
-                                  /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+                                  /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)
                                 ).data.status == 'Reserved'
                                 && getAfter(
-                                  /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+                                  /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)
                                 ).data.reservedBy == request.auth.uid
                                 && request.resource.data.diff(resource.data)
                                    .affectedKeys().hasOnly(['status', 'cancelledAt'])
@@ -482,10 +482,10 @@ service cloud.firestore {
                                 && request.resource.data.userId == request.auth.uid
                                 && request.resource.data.cancelledAt == null
                                 && getAfter(
-                                  /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+                                  /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)
                                 ).data.status == 'Reserved'
                                 && getAfter(
-                                  /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+                                  /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)
                                 ).data.reservedBy == request.auth.uid
                                 && request.resource.data.diff(resource.data)
                                    .affectedKeys()
@@ -499,13 +499,13 @@ service cloud.firestore {
                                 && request.resource.data.userId == request.auth.uid
                                 && request.resource.data.cancelledAt == null
                                 && getAfter(
-                                  /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+                                  /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)
                                 ).data.status == 'Reserved'
                                 && getAfter(
-                                  /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+                                  /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)
                                 ).data.reservedBy != request.auth.uid
                                 && request.auth.uid in getAfter(
-                                  /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+                                  /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)
                                 ).data.waitingUsers
                                 && request.resource.data.diff(resource.data)
                                    .affectedKeys()
@@ -517,10 +517,10 @@ service cloud.firestore {
                                 && request.resource.data.status == 'Cancelled'
                                 && request.resource.data.cancelledAt == request.time
                                 && getAfter(
-                                  /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+                                  /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)
                                 ).data.status == 'Available'
                                 && getAfter(
-                                  /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+                                  /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)
                                 ).data.reservedBy == null
                                 && request.resource.data.diff(resource.data)
                                    .affectedKeys().hasOnly(['status', 'cancelledAt'])
@@ -530,20 +530,20 @@ service cloud.firestore {
                           ||
                           (
                             get(
-                              /databases/$(database)/documents/offers/$(offerId)
+                              /databases/$(database)/documents/tshirt_art_offers/$(offerId)
                             ).data.sellerId == request.auth.uid
                             && resource.data.status == 'Active'
                             && request.resource.data.status == 'Settled'
                             && request.resource.data.userId == resource.data.userId
                             && request.resource.data.settledAt == request.time
                             && getAfter(
-                              /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+                              /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)
                             ).data.status == 'Sold'
                             && getAfter(
-                              /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+                              /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)
                             ).data.soldTo == resource.data.userId
                             && getAfter(
-                              /databases/$(database)/documents/offers/$(offerId)/items/$(itemId)
+                              /databases/$(database)/documents/tshirt_art_offers/$(offerId)/items/$(itemId)
                             ).data.soldAt == request.time
                             && request.resource.data.diff(resource.data)
                                .affectedKeys().hasOnly(['status', 'settledAt'])
@@ -552,11 +552,11 @@ service cloud.firestore {
 
           allow delete: if request.auth != null
                         && get(
-                          /databases/$(database)/documents/offers/$(offerId)
+                          /databases/$(database)/documents/tshirt_art_offers/$(offerId)
                         ).data.sellerId == request.auth.uid
                         && (
                           get(
-                            /databases/$(database)/documents/offers/$(offerId)
+                            /databases/$(database)/documents/tshirt_art_offers/$(offerId)
                           ).data.get('isDeleted', false) == true
                           || resource.data.status == 'Cancelled'
                         );
@@ -564,14 +564,14 @@ service cloud.firestore {
       }
     }
 
-    match /verification_requests/{requestId} {
+    match /tshirt_art_verification_requests/{requestId} {
 
       allow read: if request.auth != null
                   && (
                     resource.data.userId == request.auth.uid
                     ||
                     get(
-                      /databases/$(database)/documents/users/$(request.auth.uid)
+                      /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                     ).data.role == 'admin'
                   );
 
@@ -640,7 +640,7 @@ service cloud.firestore {
 
       allow update: if request.auth != null
                     && get(
-                      /databases/$(database)/documents/users/$(request.auth.uid)
+                      /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                     ).data.role == 'admin'
                     && request.resource.data.userId
                        == resource.data.userId;
@@ -648,7 +648,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    match /print_businesses/{businessId} {
+    match /tshirt_art_print_businesses/{businessId} {
       allow read: if request.auth != null;
       allow create: if request.auth != null
                     && request.auth.uid == businessId
@@ -657,10 +657,10 @@ service cloud.firestore {
                       request.resource.data.get('officialCatalog', false) != true
                       || (
                         exists(
-                          /databases/$(database)/documents/users/$(request.auth.uid)
+                          /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                         )
                         && get(
-                          /databases/$(database)/documents/users/$(request.auth.uid)
+                          /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                         ).data.role == 'admin'
                       )
                     );
@@ -679,32 +679,32 @@ service cloud.firestore {
                       || (
                         request.resource.data.officialCatalog == true
                         && exists(
-                          /databases/$(database)/documents/users/$(request.auth.uid)
+                          /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                         )
                         && get(
-                          /databases/$(database)/documents/users/$(request.auth.uid)
+                          /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                         ).data.role == 'admin'
                       )
                     );
       allow delete: if false;
     }
 
-    match /print_products/{printProductId} {
+    match /tshirt_art_print_products/{printProductId} {
       allow read: if request.auth != null;
       allow create: if request.auth != null
                     && request.resource.data.sellerId == request.auth.uid
                     && exists(
-                      /databases/$(database)/documents/print_businesses/$(request.auth.uid)
+                      /databases/$(database)/documents/tshirt_art_print_businesses/$(request.auth.uid)
                     )
                     && (
                       request.resource.data.get('catalogManaged', false) != true
                       || (
                         request.resource.data.catalogOwnerId == request.auth.uid
                         && exists(
-                          /databases/$(database)/documents/users/$(request.auth.uid)
+                          /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                         )
                         && get(
-                          /databases/$(database)/documents/users/$(request.auth.uid)
+                          /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                         ).data.role == 'admin'
                       )
                     );
@@ -719,10 +719,10 @@ service cloud.firestore {
                             && request.resource.data.catalogOwnerId == resource.data.catalogOwnerId
                             && request.resource.data.get('catalogManaged', false) == true
                             && exists(
-                              /databases/$(database)/documents/users/$(request.auth.uid)
+                              /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                             )
                             && get(
-                              /databases/$(database)/documents/users/$(request.auth.uid)
+                              /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                             ).data.role == 'admin'
                           )
                         )
@@ -750,7 +750,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    match /print_design_requests/{requestId} {
+    match /tshirt_art_print_design_requests/{requestId} {
       allow create: if request.auth != null
                     && request.resource.data.keys().hasOnly([
                       'companyId', 'companyName', 'customerId', 'customerName',
@@ -758,30 +758,30 @@ service cloud.firestore {
                     ])
                     && request.auth.token.firebase.sign_in_provider != 'anonymous'
                     && exists(
-                      /databases/$(database)/documents/users/$(request.auth.uid)
+                      /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                     )
                     && get(
-                      /databases/$(database)/documents/users/$(request.auth.uid)
+                      /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                     ).data.get('role', 'user') != 'admin'
                     && request.resource.data.customerId == request.auth.uid
                     && request.resource.data.companyId is string
                     && exists(
-                      /databases/$(database)/documents/print_businesses/$(request.resource.data.companyId)
+                      /databases/$(database)/documents/tshirt_art_print_businesses/$(request.resource.data.companyId)
                     )
                     && get(
-                      /databases/$(database)/documents/print_businesses/$(request.resource.data.companyId)
+                      /databases/$(database)/documents/tshirt_art_print_businesses/$(request.resource.data.companyId)
                     ).data.get('officialCatalog', false) == true
                     && get(
-                      /databases/$(database)/documents/print_businesses/$(request.resource.data.companyId)
+                      /databases/$(database)/documents/tshirt_art_print_businesses/$(request.resource.data.companyId)
                     ).data.ownerId == request.resource.data.companyId
                     && request.resource.data.companyName == get(
-                      /databases/$(database)/documents/print_businesses/$(request.resource.data.companyId)
+                      /databases/$(database)/documents/tshirt_art_print_businesses/$(request.resource.data.companyId)
                     ).data.name
                     && exists(
-                      /databases/$(database)/documents/users/$(request.resource.data.companyId)
+                      /databases/$(database)/documents/tshirt_art_users/$(request.resource.data.companyId)
                     )
                     && get(
-                      /databases/$(database)/documents/users/$(request.resource.data.companyId)
+                      /databases/$(database)/documents/tshirt_art_users/$(request.resource.data.companyId)
                     ).data.role == 'admin'
                     && request.resource.data.status == 'new'
                     && request.resource.data.category is string
@@ -804,12 +804,12 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    match /chats/{chatId} {
+    match /tshirt_art_chats/{chatId} {
 
       allow get: if request.auth != null
                  && (
                    !exists(
-                     /databases/$(database)/documents/chats/$(chatId)
+                     /databases/$(database)/documents/tshirt_art_chats/$(chatId)
                    )
                    || request.auth.uid in resource.data.participants
                  );
@@ -922,13 +922,13 @@ service cloud.firestore {
         allow read: if request.auth != null
                     && request.auth.uid in
                        get(
-                         /databases/$(database)/documents/chats/$(chatId)
+                         /databases/$(database)/documents/tshirt_art_chats/$(chatId)
                        ).data.participants;
 
         allow create: if request.auth != null
                       && request.auth.uid in
                          get(
-                           /databases/$(database)/documents/chats/$(chatId)
+                           /databases/$(database)/documents/tshirt_art_chats/$(chatId)
                          ).data.participants
                       && request.resource.data.senderId
                          == request.auth.uid;
@@ -936,7 +936,7 @@ service cloud.firestore {
         allow update: if request.auth != null
                       && request.auth.uid in
                          get(
-                           /databases/$(database)/documents/chats/$(chatId)
+                           /databases/$(database)/documents/tshirt_art_chats/$(chatId)
                          ).data.participants
                       && resource.data.senderId != request.auth.uid
                       && request.resource.data.diff(resource.data)
@@ -962,7 +962,7 @@ service cloud.firestore {
         allow delete: if request.auth != null
                       && request.auth.uid in
                          get(
-                           /databases/$(database)/documents/chats/$(chatId)
+                           /databases/$(database)/documents/tshirt_art_chats/$(chatId)
                          ).data.participants
                       && resource.data.senderId == request.auth.uid;
       }
