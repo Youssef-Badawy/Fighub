@@ -1,3 +1,4 @@
+import 'company_firebase.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -20,7 +21,7 @@ class _AdminVerificationPageState
       VerificationService();
 
   final FirebaseFirestore _firestore =
-      FirebaseFirestore.instance;
+      CompanyFirebase.firestore;
 
   bool _isProcessing = false;
 
