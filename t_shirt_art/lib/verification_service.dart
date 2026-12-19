@@ -13,7 +13,7 @@ class VerificationService {
 
   CollectionReference<Map<String, dynamic>>
       get _verificationCollection {
-    return _firestore.collection('verification_requests');
+    return CompanyFirebase.collection('verification_requests');
   }
 
   String get _uid {
@@ -204,7 +204,7 @@ class VerificationService {
       'rejectionReason': '',
     });
     batch.set(
-      _firestore.collection('seller_profiles').doc(request.userId),
+      CompanyFirebase.collection('seller_profiles').doc(request.userId),
       {
         'isVerified': true,
         'verifiedUntil': Timestamp.fromDate(expiresAt),
@@ -261,7 +261,7 @@ class VerificationService {
     final batch = _firestore.batch();
     batch.update(reference, {'status': 'Expired'});
     batch.set(
-      _firestore.collection('seller_profiles').doc(request.userId),
+      CompanyFirebase.collection('seller_profiles').doc(request.userId),
       {
         'isVerified': false,
         'verifiedUntil': FieldValue.delete(),
