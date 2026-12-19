@@ -14,7 +14,7 @@ class OfferService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
   CollectionReference<Map<String, dynamic>> get _offers {
-    return _firestore.collection('offers');
+    return CompanyFirebase.collection('offers');
   }
 
   String get _uid {
@@ -154,8 +154,7 @@ class OfferService {
 
     // Keep conversation messages and completed sales, but remove deleted
     // offer items from the active combined-order view.
-    final chats = await _firestore
-        .collection('chats')
+    final chats = await CompanyFirebase.collection('chats')
         .where('participants', arrayContains: uid)
         .get();
     for (var offset = 0; offset < chats.docs.length; offset += 450) {
@@ -568,7 +567,7 @@ class OfferService {
       notificationSellerId = sellerId;
       notificationItemName = itemData['name']?.toString() ?? notificationItemName;
       final chatId = 'offers_${uid}_${sellerId}';
-      final chatReference = _firestore.collection('chats').doc(chatId);
+      final chatReference = CompanyFirebase.collection('chats').doc(chatId);
       final chatSnapshot = await transaction.get(chatReference);
       final orderId = 'offer_${offerId}_${itemId}';
       final orderReference = chatReference.collection('orders').doc(orderId);
@@ -722,7 +721,7 @@ class OfferService {
       notificationSellerId = sellerId;
       notificationItemName = itemData['name']?.toString() ?? notificationItemName;
       final chatId = 'offers_${uid}_${sellerId}';
-      final chatReference = _firestore.collection('chats').doc(chatId);
+      final chatReference = CompanyFirebase.collection('chats').doc(chatId);
       final chatSnapshot = await transaction.get(chatReference);
       final orderId = 'offer_${offerId}_${itemId}';
       final orderReference = chatReference.collection('orders').doc(orderId);
@@ -922,7 +921,7 @@ class OfferService {
       // Keep its compatibility projection in the same transaction as the
       // authoritative offer item and reservation transition.
       final chatId = 'offers_${uid}_${sellerId}';
-      final chatReference = _firestore.collection('chats').doc(chatId);
+      final chatReference = CompanyFirebase.collection('chats').doc(chatId);
       final chatSnapshot = await transaction.get(chatReference);
       final orderId = 'offer_${offerId}_${itemId}';
       final orderReference = chatReference.collection('orders').doc(orderId);
@@ -1090,7 +1089,7 @@ class OfferService {
       }
 
       final chatId = 'offers_${reservedBuyerId}_${sellerId}';
-      final chatRef = _firestore.collection('chats').doc(chatId);
+      final chatRef = CompanyFirebase.collection('chats').doc(chatId);
       final orderId = 'offer_${offerId}_${itemId}';
       final orderRef = chatRef.collection('orders').doc(orderId);
       final chatSnapshot = await transaction.get(chatRef);
