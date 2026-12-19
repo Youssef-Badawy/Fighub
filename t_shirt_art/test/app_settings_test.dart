@@ -1,12 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:t_shirt_art/app_settings.dart';
+import 'package:t_shirt_art/company_firebase.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  test('T-Shirt Art uses its own named Firestore database', () {
+    expect(CompanyFirebase.databaseId, 'tshirt-art');
   });
 
   test('Arabic is the default language', () async {
