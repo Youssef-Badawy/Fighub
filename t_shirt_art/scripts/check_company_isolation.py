@@ -38,6 +38,19 @@ for expected in ("tshirt-art", "t_shirt_art", "ONESIGNAL_TSHIRT_ART_APP_ID", "ON
     if expected not in worker:
         violations.append(f"Shared Worker is missing app-scoped routing: {expected}")
 
+# Catalog uploads must be authorized by the T-Shirt Art database role,
+# and app uploads must be written into disjoint Cloudinary namespaces.
+for expected in (
+    "purpose === 'catalog'",
+    "Administrator role required for catalog uploads",
+    "readFirestoreDocument(",
+    "'tshirt-art'",
+    "t_shirt_art/catalog",
+    "t_shirt_art/uploads",
+):
+    if expected not in worker:
+        violations.append(f"Shared Worker catalog isolation is missing: {expected}")
+
 firebase_config = json.loads((APP_ROOT / "firebase.json").read_text(encoding="utf-8"))
 if firebase_config.get("firestore", {}).get("database") != "tshirt-art":
     violations.append("T-Shirt Art firebase.json must target only the tshirt-art database")
