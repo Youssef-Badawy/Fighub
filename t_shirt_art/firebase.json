@@ -1,8 +1,6 @@
 {
   "firestore": {
-    "database": "tshirt-art",
-    "location": "me-central2",
-    "rules": "firestore.rules",
-    "indexes": "firestore.indexes.json"
+    "database": "(default)",
+    "rules": "../fighub/firestore.rules"
   }
 }
