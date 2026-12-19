@@ -1,7 +1,7 @@
 {
   "indexes": [
     {
-      "collectionGroup": "chats",
+      "collectionGroup": "tshirt_art_chats",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -15,7 +15,7 @@
       ]
     },
     {
-      "collectionGroup": "verification_requests",
+      "collectionGroup": "tshirt_art_verification_requests",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -29,7 +29,7 @@
       ]
     },
     {
-      "collectionGroup": "print_products",
+      "collectionGroup": "tshirt_art_print_products",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -43,7 +43,7 @@
       ]
     },
     {
-      "collectionGroup": "print_products",
+      "collectionGroup": "tshirt_art_print_products",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -57,7 +57,7 @@
       ]
     },
     {
-      "collectionGroup": "print_design_requests",
+      "collectionGroup": "tshirt_art_print_design_requests",
       "queryScope": "COLLECTION",
       "fields": [
         {
