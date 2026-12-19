@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -93,6 +95,23 @@ class _PrintMarketplaceHome extends StatefulWidget {
 class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
   final _db = FirebaseFirestore.instance;
   String? _selectedCategory;
+
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _activeBusinessesStream =
+      _db.collection('print_businesses')
+          .where('active', isEqualTo: true)
+          .snapshots();
+
+  final Map<String, Stream<QuerySnapshot<Map<String, dynamic>>>> _productStreams = {};
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> _productsStreamFor(String category) {
+    return _productStreams.putIfAbsent(
+      category,
+      () => _db.collection('print_products')
+          .where('category', isEqualTo: category)
+          .where('active', isEqualTo: true)
+          .snapshots(),
+    );
+  }
 
   Future<void> _createBusiness() async {
     final user = FirebaseAuth.instance.currentUser;
@@ -366,81 +385,146 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
   }
 
   Widget _buildCategories() {
-    return GridView.builder(
-      padding: const EdgeInsets.all(16),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        mainAxisExtent: 132,
-      ),
-      itemCount: printCategories.length,
-      itemBuilder: (context, index) {
-        final item = printCategories[index];
-        return Card(
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => setState(() => _selectedCategory = item['name'] as String),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Container(
-                width: 64,
-                height: 64,
-                alignment: Alignment.center,
+    const palette = <Color>[
+      Color(0xFF6658E8),
+      Color(0xFFE84D83),
+      Color(0xFFF29B38),
+      Color(0xFF25A98F),
+      Color(0xFF3989D8),
+      Color(0xFF9B62CE),
+      Color(0xFFE16B52),
+      Color(0xFF329FA8),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final columns = width < 360 ? 2 : width < 620 ? 3 : width < 900 ? 4 : 5;
+        return GridView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+          cacheExtent: 420,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: 146,
+          ),
+          itemCount: printCategories.length,
+          itemBuilder: (context, index) {
+            final item = printCategories[index];
+            final name = item['name'] as String;
+            final accent = palette[index % palette.length];
+            final tint = Color.lerp(accent, Colors.white, .89)!;
+            final softTint = Color.lerp(accent, Colors.white, .96)!;
+
+            return Material(
+              color: Colors.transparent,
+              child: Ink(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Theme.of(context).colorScheme.primaryContainer,
-                      Theme.of(context).colorScheme.surfaceContainerHighest,
-                    ],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: [tint, softTint],
                   ),
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: accent.withValues(alpha: .13)),
                   boxShadow: [
                     BoxShadow(
-                      color: Theme.of(context).colorScheme.shadow.withValues(alpha: .10),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
+                      color: accent.withValues(alpha: .10),
+                      blurRadius: 15,
+                      offset: const Offset(0, 6),
                     ),
                   ],
                 ),
-                child: Icon(
-                  _printCategoryIcons[item['name']] ?? Icons.category_outlined,
-                  size: 40,
-                  color: Theme.of(context).colorScheme.primary,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(24),
+                  onTap: () => setState(() => _selectedCategory = name),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        top: -18,
+                        left: -16,
+                        child: Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 76,
+                          color: accent.withValues(alpha: .07),
+                        ),
+                      ),
+                      Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 66,
+                                height: 66,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [accent, Color.lerp(accent, Colors.black, .13)!],
+                                  ),
+                                  borderRadius: BorderRadius.circular(22),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: accent.withValues(alpha: .24),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 5),
+                                    ),
+                                  ],
+                                ),
+                                child: Icon(
+                                  _printCategoryIcons[name] ?? Icons.category_outlined,
+                                  size: 35,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                  color: Color(0xFF30294F),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  item['name'] as String,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-            ]),
-          ),
+            );
+          },
         );
       },
     );
   }
 
   Widget _buildBusinesses() {
+    final category = _selectedCategory!;
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: _db.collection('print_products').where('category', isEqualTo: _selectedCategory).where('active', isEqualTo: true).snapshots(),
+      stream: _productsStreamFor(category),
       builder: (context, productsSnapshot) {
         if (productsSnapshot.hasError) return const Center(child: Text('تعذر تحميل المنتجات'));
         if (!productsSnapshot.hasData) return const Center(child: CircularProgressIndicator());
-        final sellerIds = productsSnapshot.data!.docs.map((d) => d.data()['sellerId'] as String? ?? '').where((id) => id.isNotEmpty).toSet().toList();
-        if (sellerIds.isEmpty) return const Center(child: Text('لا توجد منتجات في هذا القسم حاليًا'));
+        final sellerIds = productsSnapshot.data!.docs
+            .map((d) => d.data()['sellerId'] as String? ?? '')
+            .where((id) => id.isNotEmpty)
+            .toSet();
+        if (sellerIds.isEmpty) {
+          return const Center(child: Text('لا توجد منتجات في هذا القسم حاليًا'));
+        }
+
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          // Avoid Firestore whereIn limits: show all active businesses in this category.
-          stream: _db.collection('print_businesses')
-              .where('active', isEqualTo: true)
-              .snapshots(),
+          stream: _activeBusinessesStream,
           builder: (context, businessesSnapshot) {
             if (businessesSnapshot.hasError) {
               return const Center(child: Text('تعذر تحميل الشركات'));
@@ -454,34 +538,48 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
             if (businesses.isEmpty) {
               return const Center(child: Text('لا توجد شركات في هذا القسم حاليًا'));
             }
-            return ListView(
+
+            return ListView.builder(
               padding: const EdgeInsets.all(12),
-              children: businesses.map((business) {
+              itemCount: businesses.length,
+              itemBuilder: (context, index) {
+                final business = businesses[index];
                 final data = business.data();
                 final count = productsSnapshot.data!.docs
-                    .where((p) => p.data()['sellerId'] == business.id)
+                    .where((product) => product.data()['sellerId'] == business.id)
                     .length;
                 return Card(
+                  clipBehavior: Clip.antiAlias,
                   child: ListTile(
-                    leading: const CircleAvatar(child: Icon(Icons.storefront)),
-                    title: Text(data['name']?.toString() ?? 'شركة'),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    leading: CircleAvatar(
+                      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                      child: Icon(
+                        Icons.storefront_rounded,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                    title: Text(
+                      data['name']?.toString() ?? 'شركة',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
                     subtitle: Text(
-                      '${data['description'] ?? ''}\n$count منتج في قسم $_selectedCategory',
+                      '${data['description'] ?? ''}\\n$count منتج في قسم $category',
                     ),
                     isThreeLine: true,
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (_) => PrintBusinessPage(
                           businessId: business.id,
-                          initialCategory: _selectedCategory,
+                          initialCategory: category,
                         ),
                       ),
                     ),
                   ),
                 );
-              }).toList(),
+              },
             );
           },
         );
