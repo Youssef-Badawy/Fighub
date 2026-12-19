@@ -1,3 +1,4 @@
+import 'company_firebase.dart';
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -93,7 +94,7 @@ class _PrintMarketplaceHome extends StatefulWidget {
 }
 
 class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
-  final _db = FirebaseFirestore.instance;
+  final _db = CompanyFirebase.firestore;
   String? _selectedCategory;
 
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _activeBusinessesStream =
@@ -692,7 +693,7 @@ class PrintBusinessPage extends StatefulWidget {
 }
 
 class _PrintBusinessPageState extends State<PrintBusinessPage> {
-  final _db = FirebaseFirestore.instance;
+  final _db = CompanyFirebase.firestore;
   bool _busy = false;
 
   bool get _isOwner => FirebaseAuth.instance.currentUser?.uid == widget.businessId;
@@ -1653,7 +1654,7 @@ class PrintRequestsPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('طلبات التصميم الواردة')),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance.collection('print_design_requests').where('companyId', isEqualTo: companyId).orderBy('createdAt', descending: true).snapshots(),
+        stream: CompanyFirebase.firestore.collection('print_design_requests').where('companyId', isEqualTo: companyId).orderBy('createdAt', descending: true).snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) return const Center(child: Text('تعذر تحميل الطلبات'));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
