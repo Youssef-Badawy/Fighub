@@ -1,1 +1,1 @@
-The supplied T-Shirt Art logo will be added here as the app's launcher and in-app brand asset before the first device build.
+The supplied T-Shirt Art logo is embedded in `lib/brand_logo.dart`. The CI logo extraction step writes the source image to `assets/tshirt_art_logo.jpg` and creates the Android splash drawable used by the branded launch screen.
