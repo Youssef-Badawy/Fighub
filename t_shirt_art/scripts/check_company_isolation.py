@@ -33,6 +33,19 @@ if "officialCatalog" not in tshirt_rules or ".data.get('role', 'user') != 'admin
     violations.append("Design requests must be customer-only and target the app's official admin catalog")
 if "request.resource.data.imageUrl.size() > 0" in tshirt_rules:
     violations.append("Design request reference images must remain optional")
+
+# Print stock can only decrease atomically with creation of the matching order.
+for expected in (
+    "request.resource.data.lastOrderId is string",
+    "existsAfter(",
+    ".data.productType == 'print_order'",
+    ".data.sourcePrintProductId == printProductId",
+    ".data.buyerId == request.auth.uid",
+    ".data.sellerId == resource.data.sellerId",
+    "hasOnly(['stockQuantity', 'lastOrderId', 'updatedAt'])",
+):
+    if expected not in tshirt_rules:
+        violations.append(f"Print stock decrement is not bound to its matching order: {expected}")
 for collection in ("products", "app_config", "users", "seller_profiles", "seller_reviews", "offers", "verification_requests", "print_businesses", "print_products", "print_design_requests", "chats"):
     if f"match /tshirt_art_{collection}/" not in tshirt_rules:
         violations.append(f"Missing namespaced Firestore rules for {collection}")
