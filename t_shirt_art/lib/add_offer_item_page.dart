@@ -39,7 +39,7 @@ class _AddOfferItemPageState extends State<AddOfferItemPage> {
   String _condition = 'Used';
   bool _isSaving = false;
 
-  final List<String> _categories = FigHubInterests.all;
+  final List<String> _categories = TShirtArtInterests.all;
 
   final List<String> _conditions = [
     'New',
