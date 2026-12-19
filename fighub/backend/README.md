@@ -47,17 +47,18 @@ Cloudinary API secrets in Flutter code, Firestore documents, Git, or the app.
 
 ## Syntax check and deployment
 
-Run from `fighub/backend`:
+Run the syntax check from `fighub/backend`:
 
 ```bash
 npm test
 ```
 
-Deploy only after validating both apps and confirming the required T-Shirt Art
-OneSignal secrets exist:
+After validating both apps and confirming the required T-Shirt Art OneSignal
+secrets exist, deploy from the `fighub` directory so Wrangler reads
+`wrangler.jsonc` and its shared Worker entry point:
 
 ```bash
-npx wrangler deploy backend/worker.js --name fighub --compatibility-date 2026-11-12
+npx wrangler deploy
 ```
 
 Do not deploy a stale or separate Worker entry point. The current production
