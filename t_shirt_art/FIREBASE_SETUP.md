@@ -1,75 +1,63 @@
-# T-Shirt Art — إعداد الخدمات المشتركة للشركة
+# T-Shirt Art — إعداد الخدمات المشتركة
 
-T-Shirt Art وFigHub يستخدمان مشروع Firebase واحدًا وFirebase Authentication واحدًا وCloudinary واحدًا وCloudflare Worker واحدًا. الفصل بين بيانات التطبيقات يتم بقاعدة Firestore مستقلة لكل تطبيق، وبمجلد مستقل داخل Cloudinary، وبنطاق إلزامي في طلبات Worker.
+T-Shirt Art وFigHub يستخدمان مشروع Firebase واحدًا وFirebase Authentication واحدًا وCloudinary واحدًا وCloudflare Worker واحدًا. لتجنب إنشاء قاعدة Firestore مسماة تتطلب ترقية الفوترة، التطبيقان يستخدمان قاعدة Firestore الافتراضية \`(default)\` مع عزل مجموعات T-Shirt Art بأسماء مستقلة تبدأ بـ \`tshirt_art_\`.
 
-## 1. Firebase Authentication مشترك
+## 1. Firebase Authentication
 
-- مشروع الشركة: `fighub-egypt-2026`.
-- سجّل Android app جديدًا داخل المشروع نفسه بالمعرّف `com.tshirtart.app`. لا تعِد استخدام Android app registration الخاص بـ FigHub.
-- من مجلد `t_shirt_art` شغّل:
-  ```sh
-  dart pub global activate flutterfire_cli
-  flutterfire configure --project=fighub-egypt-2026 --platforms=android
-  ```
-- تأكد أن `projectId` هو `fighub-egypt-2026` وأن package هو `com.tshirtart.app`.
-- Firebase Authentication مشترك؛ نفس البريد وكلمة المرور ينتجان نفس Firebase UID في التطبيقين.
-- ملفات المستخدم والمنتجات والمحادثات والطلبات داخل T-Shirt Art تُخزّن في قاعدة التطبيق المسماة، وليس في قاعدة FigHub الافتراضية. لذلك بيانات الحساب التشغيلية والصلاحيات داخل كل قاعدة لا تمنح صلاحيات للتطبيق الآخر.
-- يجب منح دور مدير T-Shirt Art بشكل منفصل داخل `tshirt-art/users/{uid}` بعد التحقق من UID؛ لا تنسخ دور مدير FigHub تلقائيًا.
+- مشروع الشركة: \`fighub-egypt-2026\`.
+- تطبيق Android مستقل مسجل بالمعرّف \`com.tshirtart.app\`.
+- Firebase Authentication مشترك؛ يمكن للحساب استخدام نفس UID في التطبيقين.
+- مشاركة الهوية لا تعني مشاركة بيانات المتجر أو صلاحيات الإدارة.
 
-## 2. إنشاء قاعدة Firestore الخاصة بـ T-Shirt Art
+## 2. Firestore المجاني والعزل
 
-من Firebase Console داخل المشروع `fighub-egypt-2026`:
+- قاعدة البيانات المستخدمة: \`(default)\` فقط.
+- FigHub يحتفظ بمجموعاته الحالية دون إعادة تسمية أو نقل بيانات.
+- مجموعات T-Shirt Art الرئيسية تستخدم بادئة \`tshirt_art_\`، مثل:
+  - \`tshirt_art_users\`
+  - \`tshirt_art_products\`
+  - \`tshirt_art_offers\`
+  - \`tshirt_art_chats\`
+  - \`tshirt_art_print_products\`
+  - \`tshirt_art_print_businesses\`
+  - \`tshirt_art_print_design_requests\`
+- المجموعات الفرعية مثل \`messages\` و\`items\` و\`favorites\` تبقى داخل مستندات التطبيق المعزولة.
+- صلاحيات الإدارة منفصلة: مدير T-Shirt Art يجب أن يحمل دور الإدارة في \`tshirt_art_users/{uid}\`، ولا يرث دور FigHub.
+- لا تنشئ قاعدة \`tshirt-art\` ولا تحتاج إلى ترقية Blaze لهذا التصميم.
 
-1. افتح Firestore Database ثم أضف قاعدة بيانات جديدة.
-2. Database ID يجب أن يكون بالضبط `tshirt-art`.
-3. اختر المنطقة `me-central2` لمطابقة منطقة قاعدة الشركة الحالية.
-4. لا تحذف أو تعدّل قاعدة `(default)` الخاصة بـ FigHub.
+الكود يستخدم \`CompanyFirebase.collection(...)\` لكل مجموعة رئيسية في T-Shirt Art. لا تستخدم \`FirebaseFirestore.instance\` أو \`CompanyFirebase.firestore.collection(...)\` مباشرة للوصول إلى مجموعة رئيسية.
 
-الكود يستخدم `FirebaseFirestore.instanceFor(..., databaseId: 'tshirt-art')` من خلال `CompanyFirebase`. كل خدمات T-Shirt Art يجب أن تستخدم هذا accessor؛ لا تستخدم `FirebaseFirestore.instance` مباشرة.
+## 3. نشر قواعد وفهارس Firestore
 
-تم تجهيز:
-- القواعد: `t_shirt_art/firestore.rules`
-- الفهارس: `t_shirt_art/firestore.indexes.json`
-- إعداد النشر الخاص بالتطبيق: `t_shirt_art/firebase.json`
+ملف القواعد الموحد هو \`fighub/firestore.rules\`، ويحتوي قواعد FigHub الأصلية بالإضافة إلى قواعد T-Shirt Art تحت مسارات منفصلة. ملف الفهارس الموحد هو \`fighub/firestore.indexes.json\`، مع فهارس T-Shirt Art مسبوقة.
 
-**النشر منفصل عمدًا حتى لا تتأثر قاعدة FigHub:**
-
-من مجلد `fighub` لنشر قواعد وفهارس FigHub على قاعدة `(default)` فقط:
-```sh
+من مجلد \`fighub\`، وبعد مراجعة واختبار التغيير على Emulator:
+\`\`\`sh
 firebase deploy --only firestore:rules,firestore:indexes --project fighub-egypt-2026
-```
+\`\`\`
 
-ومن مجلد `t_shirt_art` لنشر قواعد وفهارس T-Shirt Art على قاعدة `tshirt-art` فقط:
-```sh
-firebase deploy --only firestore:rules,firestore:indexes --project fighub-egypt-2026
-```
+ملف \`t_shirt_art/firebase.json\` يشير إلى نفس الملفات الموحدة ويستهدف \`(default)\`؛ لا تنشر ملف قواعد T-Shirt Art المنفصل وحده لأنه ليس ملف الإنتاج الموحد.
 
-كل مجلد يحتوي ملف `firebase.json` خاصًا به ويحدد قاعدة مختلفة. لا تنفّذ أمر النشر الثاني قبل إنشاء قاعدة `tshirt-art` ومراجعة القواعد، ولا تغيّر إعداد FigHub الافتراضي.
+## 4. Cloudinary وWorker
 
-## 3. Cloudinary المشترك
+- Cloudinary cloud المشترك: \`jcfyuify\`.
+- FigHub يحتفظ بمجلداته الحالية، وT-Shirt Art يستخدم \`t_shirt_art/\`.
+- Worker يوجّه عمليات T-Shirt Art إلى مجموعات \`tshirt_art_*\` في قاعدة \`(default)\`.
+- لا تضع مفاتيح Cloudinary أو OneSignal السرية داخل Flutter أو Git.
+- OneSignal يحتاج App ID وREST API Key منفصلين لتطبيق T-Shirt Art:
+  \`ONESIGNAL_TSHIRT_ART_APP_ID\` و\`ONESIGNAL_TSHIRT_ART_REST_API_KEY\`.
 
-- Cloudinary cloud المشترك: `jcfyuify`.
-- Worker يوقّع الرفع بمجلد `t_shirt_art/` عند وصول `appId: "t_shirt_art"`، ويظل FigHub في مجلد `fighub/`.
-- عمليات الحذف تتحقق من ملكية المنتج/العرض داخل قاعدة التطبيق المطلوبة، ثم ترفض أي public ID خارج مجلد التطبيق.
-- لا تضع Cloudinary API secret داخل Flutter. مفاتيح Cloudinary تظل في أسرار Worker الحالية.
+عنوان Worker الحالي:
+\`https://fighub.youssef-khaled-badawy.workers.dev\`
 
-## 4. Cloudflare Worker المشترك
+## 5. بوابة التحقق قبل الإنتاج
 
-- عنوان Worker الحالي: `https://fighub.youssef-khaled-badawy.workers.dev`.
-- T-Shirt Art يرسل `appId: "t_shirt_art"` في طلبات الرفع والحذف والإشعارات.
-- Worker يوجه قراءة Firestore إلى قاعدة `tshirt-art` عند هذا النطاق، وإلى `(default)` لطلبات FigHub القديمة.
-- التغييرات البرمجية موجودة في `fighub/backend/worker.js` لكنها لا تصبح فعالة على الإنتاج إلا بعد اختبارها ونشرها.
-- احتفظ بإعدادات FigHub الحالية دون تغيير. بعد إنشاء OneSignal app منفصل لتطبيق Android ذي package `com.tshirtart.app` داخل حساب الشركة نفسه، أضف App ID الخاص به إلى `ONESIGNAL_TSHIRT_ART_APP_ID`، وأنشئ REST API Key خاصًا بهذا التطبيق وضعه في `ONESIGNAL_TSHIRT_ART_REST_API_KEY`.
-- يمكن مشاركة حساب/Organization في OneSignal، لكن يجب أن يكون لكل تطبيق App ID وREST API Key مناسبين له؛ لا تستخدم مفتاح FigHub الخاص بتطبيق T-Shirt Art.
+1. تشغيل اختبارات عزل المجموعات والقواعد.
+2. اختبار مستخدم FigHub لا يستطيع قراءة أو تعديل مستندات T-Shirt Art والعكس.
+3. اختبار دور admin مستقل لكل تطبيق.
+4. اختبار المنتجات والعروض والطلبات والمحادثات والإشعارات.
+5. اختبار رفع وحذف Cloudinary ضمن مجلد التطبيق الصحيح.
+6. اختبار إشعارات OneSignal لكل تطبيق.
+7. مراجعة نتائج CI قبل أي نشر إنتاجي.
 
-## 5. بوابة التحقق قبل الإطلاق
-
-- تأكد من وجود Android app registration لتطبيق T-Shirt Art داخل مشروع Firebase نفسه.
-- أنشئ قاعدة Firestore المسماة `tshirt-art` قبل تشغيل التطبيق.
-- اختبر أن مستخدم FigHub يستطيع تسجيل الدخول في T-Shirt Art بنفس UID.
-- اختبر أن المنتجات والمحادثات والإشعارات والطلبات في قاعدة T-Shirt Art لا تظهر في FigHub والعكس.
-- اختبر أن حذف صورة من T-Shirt Art لا يمكنه حذف ملف من مجلد FigHub.
-- اختبر أن Worker لا يرسل إشعارًا إلا لمشارك في محادثة داخل قاعدة التطبيق المطلوبة.
-- لا تنشر Worker أو قواعد الإنتاج قبل اكتمال الاختبارات.
-
-**الحالة:** الكود مُجهّز لاستخدام الخدمات المشتركة مع قاعدة بيانات T-Shirt Art مستقلة. إنشاء قاعدة `tshirt-art` وتسجيل Android app وإعداد OneSignal App ID وREST API Key ما زالت خطوات إعداد حساب/Console مطلوبة قبل التشغيل الكامل.
+**الحالة:** تم تعديل الفرع البرمجي لاستخدام قاعدة \`(default)\` ومجموعات معزولة. لم يتم نشر قواعد Firestore أو Worker إلى الإنتاج.
