@@ -78,8 +78,7 @@ class AuthManager extends ChangeNotifier {
     _photoUrl = user.photoURL ?? '';
 
     try {
-      final document = await _firestore
-          .collection('users')
+      final document = await CompanyFirebase.collection('users')
           .doc(user.uid)
           .get()
           .timeout(const Duration(seconds: 8));
@@ -108,7 +107,7 @@ class AuthManager extends ChangeNotifier {
         _coverUrl = '';
         _interests = [];
         if (!user.isAnonymous) {
-          await _firestore.collection('users').doc(user.uid).set({
+          await CompanyFirebase.collection('users').doc(user.uid).set({
             'name': _name,
             'email': _email,
             'phone': _phone,
@@ -169,8 +168,7 @@ class AuthManager extends ChangeNotifier {
 
     await user.updateDisplayName(name);
 
-    await _firestore
-        .collection('users')
+    await CompanyFirebase.collection('users')
         .doc(user.uid)
         .set({
       'name': name,
@@ -221,8 +219,7 @@ class AuthManager extends ChangeNotifier {
     _phone = user.phoneNumber ?? '';
     _photoUrl = user.photoURL ?? '';
 
-    final document = await _firestore
-        .collection('users')
+    final document = await CompanyFirebase.collection('users')
         .doc(user.uid)
         .get();
 
@@ -249,7 +246,7 @@ class AuthManager extends ChangeNotifier {
       _bio = '';
       _coverUrl = '';
       _interests = [];
-      await _firestore.collection('users').doc(user.uid).set({
+      await CompanyFirebase.collection('users').doc(user.uid).set({
         'name': _name,
         'email': _email,
         'phone': _phone,
@@ -317,8 +314,7 @@ class AuthManager extends ChangeNotifier {
       updates['interests'] = interests;
     }
 
-    await _firestore
-        .collection('users')
+    await CompanyFirebase.collection('users')
         .doc(user.uid)
         .set(
           updates,
@@ -350,8 +346,7 @@ class AuthManager extends ChangeNotifier {
       );
     }
 
-    await _firestore
-        .collection('users')
+    await CompanyFirebase.collection('users')
         .doc(user.uid)
         .set({
       'interests': interests,
@@ -380,8 +375,7 @@ class AuthManager extends ChangeNotifier {
 
     await user.updatePhotoURL(imageUrl);
 
-    await _firestore
-        .collection('users')
+    await CompanyFirebase.collection('users')
         .doc(user.uid)
         .set({
       'photoUrl': imageUrl,
@@ -409,7 +403,7 @@ class AuthManager extends ChangeNotifier {
       throw ArgumentError('Bio must be 240 characters or fewer.');
     }
 
-    await _firestore.collection('users').doc(user.uid).set({
+    await CompanyFirebase.collection('users').doc(user.uid).set({
       'bio': normalized,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
@@ -429,7 +423,7 @@ class AuthManager extends ChangeNotifier {
     }
 
     final imageUrl = await _cloudinaryService.uploadImage(imageFile);
-    await _firestore.collection('users').doc(user.uid).set({
+    await CompanyFirebase.collection('users').doc(user.uid).set({
       'coverUrl': imageUrl,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
@@ -447,7 +441,7 @@ class AuthManager extends ChangeNotifier {
     }
 
     try {
-      final userDocument = await _firestore.collection('users').doc(user.uid).get();
+      final userDocument = await CompanyFirebase.collection('users').doc(user.uid).get();
       final isAdmin = userDocument.data()?['role'] == 'admin';
       await _sellerProfileService.saveMyProfile(
         name: _name,
