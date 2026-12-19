@@ -480,6 +480,16 @@ export default {
         );
       }
 
+      const oneSignalAppId = appId === 't_shirt_art'
+        ? env.ONESIGNAL_TSHIRT_ART_APP_ID
+        : 'e8996f31-dd11-4713-ae16-5e8e8635e737';
+      if (!oneSignalAppId || !env.ONESIGNAL_REST_API_KEY) {
+        return new Response(
+          JSON.stringify({ error: 'Push notifications are not configured for this app' }),
+          { status: 503, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
       const response = await fetch(
         'https://api.onesignal.com/notifications',
         {
@@ -490,9 +500,7 @@ export default {
               `Key ${env.ONESIGNAL_REST_API_KEY}`,
           },
           body: JSON.stringify({
-            app_id: appId === 't_shirt_art'
-              ? env.ONESIGNAL_TSHIRT_ART_APP_ID
-              : 'e8996f31-dd11-4713-ae16-5e8e8635e737',
+            app_id: oneSignalAppId,
             target_channel: 'push',
             include_aliases: {
               external_id: [userId],
