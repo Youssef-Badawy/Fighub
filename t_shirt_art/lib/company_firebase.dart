@@ -16,10 +16,14 @@ class CompanyFirebase {
 
   /// Use only for top-level T-Shirt Art collections. Nested subcollections
   /// (messages, items, notifications, etc.) keep their local names.
-  static CollectionReference<Map<String, dynamic>> collection(String name) {
+  static String collectionName(String name) {
     if (name.isEmpty || name.contains('/')) {
       throw ArgumentError.value(name, 'name', 'Expected a top-level collection');
     }
-    return firestore.collection('$collectionPrefix$name');
+    return '$collectionPrefix$name';
+  }
+
+  static CollectionReference<Map<String, dynamic>> collection(String name) {
+    return firestore.collection(collectionName(name));
   }
 }
