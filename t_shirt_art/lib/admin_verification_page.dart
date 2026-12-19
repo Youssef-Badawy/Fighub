@@ -20,8 +20,6 @@ class _AdminVerificationPageState
   final VerificationService _verificationService =
       VerificationService();
 
-  final FirebaseFirestore _firestore =
-      CompanyFirebase.firestore;
 
   bool _isProcessing = false;
 
