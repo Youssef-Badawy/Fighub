@@ -3,8 +3,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class FavoriteService {
-  final FirebaseFirestore _firestore =
-      CompanyFirebase.firestore;
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
