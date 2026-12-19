@@ -105,7 +105,7 @@ class _InterestsPageState extends State<InterestsPage> {
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: FigHubInterests.all.map((interest) {
+            children: TShirtArtInterests.all.map((interest) {
               final isSelected =
                   _selectedInterests.contains(interest);
 
