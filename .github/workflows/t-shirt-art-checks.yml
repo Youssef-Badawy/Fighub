@@ -34,6 +34,8 @@ jobs:
       - name: Validate shared company Worker syntax
         working-directory: fighub/backend
         run: npm test
+      - name: Check company service and data isolation
+        run: python3 scripts/check_company_isolation.py
       - run: flutter pub get
       - run: python3 scripts/extract_logo.py
       - run: dart run flutter_launcher_icons
