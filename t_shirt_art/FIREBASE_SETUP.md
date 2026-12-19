@@ -14,6 +14,7 @@ T-Shirt Art وFigHub يستخدمان مشروع Firebase واحدًا وFirebas
 - تأكد أن `projectId` هو `fighub-egypt-2026` وأن package هو `com.tshirtart.app`.
 - Firebase Authentication مشترك؛ نفس البريد وكلمة المرور ينتجان نفس Firebase UID في التطبيقين.
 - ملفات المستخدم والمنتجات والمحادثات والطلبات داخل T-Shirt Art تُخزّن في قاعدة التطبيق المسماة، وليس في قاعدة FigHub الافتراضية. لذلك بيانات الحساب التشغيلية والصلاحيات داخل كل قاعدة لا تمنح صلاحيات للتطبيق الآخر.
+- يجب منح دور مدير T-Shirt Art بشكل منفصل داخل `tshirt-art/users/{uid}` بعد التحقق من UID؛ لا تنسخ دور مدير FigHub تلقائيًا.
 
 ## 2. إنشاء قاعدة Firestore الخاصة بـ T-Shirt Art
 
