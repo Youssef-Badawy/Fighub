@@ -1,66 +1,61 @@
 # Company Shared Push and Media Worker
 
 The company uses one Cloudflare Worker and one Cloudinary cloud for FigHub and
-T-Shirt Art. Firebase Authentication is shared, while each app's business
-records live in its own Firestore database.
+T-Shirt Art. Firebase Authentication is shared. Both apps use Firestore's
+\`(default)\` database, while T-Shirt Art top-level business collections are
+isolated with the \`tshirt_art_\` prefix.
 
 ## Worker secrets
 
 Existing FigHub secrets remain unchanged:
 
-```bash
+\`\`\`bash
 npx wrangler secret put ONESIGNAL_REST_API_KEY
 npx wrangler secret put CLOUDINARY_API_KEY
 npx wrangler secret put CLOUDINARY_API_SECRET
-```
+\`\`\`
 
-After creating the T-Shirt Art app inside the same OneSignal organization,
-add its app-specific credentials to the same Worker:
+T-Shirt Art requires its own OneSignal credentials:
 
-```bash
+\`\`\`bash
 npx wrangler secret put ONESIGNAL_TSHIRT_ART_APP_ID
 npx wrangler secret put ONESIGNAL_TSHIRT_ART_REST_API_KEY
-```
+\`\`\`
 
-OneSignal App IDs and REST API keys are app-specific, even when both apps
-belong to the same OneSignal organization. Do not reuse the FigHub App ID or
-REST API key for T-Shirt Art.
+Do not put OneSignal REST keys or Cloudinary API secrets in Flutter, Firestore,
+Git, or the app package.
 
 ## App routing and isolation
 
-- Requests without `appId` retain the existing FigHub behavior.
-- T-Shirt Art sends `appId: "t_shirt_art"`.
-- FigHub data is read from Firestore database `(default)`.
-- T-Shirt Art data is read from Firestore database `tshirt-art`.
-- Signed Cloudinary uploads are restricted to `fighub/` or `t_shirt_art/`
-  according to the app scope.
-- FigHub deletion retains compatibility with its legacy `fighub_catalog/` and
-  `fighub_products/` folders. T-Shirt Art deletion is restricted only to
-  `t_shirt_art/`.
-- Cloudinary deletion checks the product/offer owner in the selected Firestore
-  database and rejects public IDs outside that app's allowed folder set.
-- Push delivery verifies chat membership and message ownership in the selected
-  Firestore database before selecting that app's OneSignal credentials.
-
-The Worker validates Firebase ID tokens. Never put OneSignal REST keys or
-Cloudinary API secrets in Flutter code, Firestore documents, Git, or the app.
+- Requests without \`appId\` retain the existing FigHub behavior.
+- T-Shirt Art sends \`appId: "t_shirt_art"\`.
+- Both apps use Firestore database \`(default)\`.
+- FigHub paths remain unchanged.
+- T-Shirt Art top-level paths are mapped to \`tshirt_art_<collection>\`, including
+  users, products, offers, and chats.
+- Nested paths such as chat messages and offer items remain under their
+  namespaced parent documents.
+- Signed Cloudinary uploads are restricted to \`fighub/\` or \`t_shirt_art/\`.
+- Deletion checks ownership in the correct app-scoped collection and rejects
+  public IDs outside that app's allowed folder set.
+- Push delivery verifies chat membership and message ownership in the
+  namespaced chat before selecting that app's OneSignal credentials.
 
 ## Syntax check and deployment
 
-Run the syntax check from `fighub/backend`:
+Run the syntax check from \`fighub/backend\`:
 
-```bash
+\`\`\`bash
 npm test
-```
+\`\`\`
 
-After validating both apps and confirming the required T-Shirt Art OneSignal
-secrets exist, deploy from the `fighub` directory so Wrangler reads
-`wrangler.jsonc` and its shared Worker entry point:
+After validating both apps and confirming the T-Shirt Art OneSignal secrets
+exist, deploy from the \`fighub\` directory so Wrangler reads \`wrangler.jsonc\`
+and the shared Worker entry point:
 
-```bash
+\`\`\`bash
 npx wrangler deploy
-```
+\`\`\`
 
-Do not deploy a stale or separate Worker entry point. The current production
-Worker is shared by both apps, so test FigHub's existing push and media flows
-as well as T-Shirt Art's namespaced flows before deployment.
+Do not deploy until the full CI and cross-app isolation tests pass. Test
+FigHub's existing push/media flows as well as T-Shirt Art's namespaced flows.
