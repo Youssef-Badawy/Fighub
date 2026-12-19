@@ -34,8 +34,11 @@ REST API key for T-Shirt Art.
 - T-Shirt Art data is read from Firestore database `tshirt-art`.
 - Signed Cloudinary uploads are restricted to `fighub/` or `t_shirt_art/`
   according to the app scope.
+- FigHub deletion retains compatibility with its legacy `fighub_catalog/` and
+  `fighub_products/` folders. T-Shirt Art deletion is restricted only to
+  `t_shirt_art/`.
 - Cloudinary deletion checks the product/offer owner in the selected Firestore
-  database and rejects public IDs outside that app's folder.
+  database and rejects public IDs outside that app's allowed folder set.
 - Push delivery verifies chat membership and message ownership in the selected
   Firestore database before selecting that app's OneSignal credentials.
 
