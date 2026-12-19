@@ -30,7 +30,7 @@ T-Shirt Art وFigHub يستخدمان مشروع Firebase واحدًا وFirebas
 تم تجهيز:
 - القواعد: `t_shirt_art/firestore.rules`
 - الفهارس: `t_shirt_art/firestore.indexes.json`
-- إعداد النشر المنفصل لقاعدة T-Shirt Art: `fighub/firebase.tshirt-art.json`
+- إعداد النشر الخاص بالتطبيق: `t_shirt_art/firebase.json`
 
 بعد إنشاء قاعدة `tshirt-art` ومراجعة القواعد، نفّذ من مجلد `fighub`:
 ```sh
