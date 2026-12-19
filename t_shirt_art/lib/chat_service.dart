@@ -98,7 +98,7 @@ class ChatService {
     // Notification delivery runs after the message commit, never on its critical path.
     unawaited(() async {
       try {
-        final snapshot = await _firestore.collection('chats').doc(chatId).get();
+        final snapshot = await CompanyFirebase.collection('chats').doc(chatId).get();
         if (!snapshot.exists) return;
         final data = snapshot.data() ?? <String, dynamic>{};
         final buyerId = data['buyerId'] as String? ?? '';
@@ -126,7 +126,7 @@ class ChatService {
   }
 
   CollectionReference<Map<String, dynamic>> _messagesCollection(String chatId) {
-    return _firestore.collection('chats').doc(chatId).collection('messages');
+    return CompanyFirebase.collection('chats').doc(chatId).collection('messages');
   }
 
   String createChatId({
@@ -211,7 +211,7 @@ class ChatService {
       sellerId: sellerId,
       chatType: chatType,
     );
-    final chatReference = _firestore.collection('chats').doc(chatId);
+    final chatReference = CompanyFirebase.collection('chats').doc(chatId);
     final chatDocument = await chatReference.get();
     if (chatDocument.exists) {
       final existingType = chatDocument.data()?['chatType'];
@@ -266,7 +266,7 @@ class ChatService {
       sellerId: otherUserId,
       chatType: 'direct',
     );
-    final reference = _firestore.collection('chats').doc(chatId);
+    final reference = CompanyFirebase.collection('chats').doc(chatId);
     final snapshot = await reference.get();
 
     if (snapshot.exists) {
@@ -316,13 +316,13 @@ class ChatService {
       throw ArgumentError('A valid product and seller are required.');
     }
 
-    final productRef = _firestore.collection('products').doc(productId);
+    final productRef = CompanyFirebase.collection('products').doc(productId);
     final chatId = _resolveTypedChatId(
       buyerId: user.uid,
       sellerId: sellerId,
       chatType: 'ordinary',
     );
-    final chatRef = _firestore.collection('chats').doc(chatId);
+    final chatRef = CompanyFirebase.collection('chats').doc(chatId);
     final reservationRef = productRef.collection('reservations').doc(user.uid);
     final orderId = 'product_$productId';
     final orderRef = chatRef.collection('orders').doc(orderId);
@@ -555,7 +555,7 @@ class ChatService {
       sellerId: sellerId,
       chatType: chatType,
     );
-    final ref = _firestore.collection('chats').doc(chatId);
+    final ref = CompanyFirebase.collection('chats').doc(chatId);
     final newItem = <String, dynamic>{
       'source': 'product',
       'productId': productId,
@@ -659,13 +659,13 @@ class ChatService {
       throw ArgumentError('A valid product and buyer are required.');
     }
 
-    final productRef = _firestore.collection('products').doc(productId);
+    final productRef = CompanyFirebase.collection('products').doc(productId);
     final chatId = _resolveTypedChatId(
       buyerId: buyerId,
       sellerId: user.uid,
       chatType: 'ordinary',
     );
-    final chatRef = _firestore.collection('chats').doc(chatId);
+    final chatRef = CompanyFirebase.collection('chats').doc(chatId);
     final reservationRef = productRef.collection('reservations').doc(buyerId);
     final orderRef = chatRef.collection('orders').doc('product_$productId');
     final eventRef = reservationRef.collection('events').doc();
@@ -799,13 +799,13 @@ class ChatService {
       throw ArgumentError('A valid product and seller are required.');
     }
 
-    final productRef = _firestore.collection('products').doc(productId);
+    final productRef = CompanyFirebase.collection('products').doc(productId);
     final chatId = _resolveTypedChatId(
       buyerId: user.uid,
       sellerId: sellerId,
       chatType: 'ordinary',
     );
-    final chatRef = _firestore.collection('chats').doc(chatId);
+    final chatRef = CompanyFirebase.collection('chats').doc(chatId);
     final reservationRef = productRef.collection('reservations').doc(user.uid);
     final orderRef = chatRef.collection('orders').doc('product_$productId');
     final eventRef = reservationRef.collection('events').doc();
@@ -936,7 +936,7 @@ class ChatService {
       sellerId: sellerId,
       chatType: 'ordinary',
     );
-    final reference = _firestore.collection('chats').doc(chatId);
+    final reference = CompanyFirebase.collection('chats').doc(chatId);
 
     await _firestore.runTransaction((transaction) async {
       final snapshot = await transaction.get(reference);
@@ -1027,7 +1027,7 @@ class ChatService {
       sellerId: sellerId,
       chatType: 'offers',
     );
-    final ref = _firestore.collection('chats').doc(chatId);
+    final ref = CompanyFirebase.collection('chats').doc(chatId);
     final saleRef = ref.collection('sales').doc('offer_${offerId}_${itemId}');
     final newItem = <String, dynamic>{
       'source': 'offer',
@@ -1136,7 +1136,7 @@ class ChatService {
       sellerId: sellerId,
       chatType: 'offers',
     );
-    final ref = _firestore.collection('chats').doc(chatId);
+    final ref = CompanyFirebase.collection('chats').doc(chatId);
 
     await _firestore.runTransaction((transaction) async {
       final snapshot = await transaction.get(ref);
@@ -1177,7 +1177,7 @@ class ChatService {
     if (user == null) throw StateError('User must be signed in.');
     if (chatId.isEmpty) throw ArgumentError('Chat ID is required.');
 
-    final ref = _firestore.collection('chats').doc(chatId);
+    final ref = CompanyFirebase.collection('chats').doc(chatId);
     var bothConfirmed = false;
 
     await _firestore.runTransaction((transaction) async {
@@ -1247,7 +1247,7 @@ class ChatService {
       throw ArgumentError('Chat ID and item ID are required.');
     }
 
-    final chatRef = _firestore.collection('chats').doc(chatId);
+    final chatRef = CompanyFirebase.collection('chats').doc(chatId);
 
     await _firestore.runTransaction((transaction) async {
       final chatSnapshot = await transaction.get(chatRef);
@@ -1322,7 +1322,7 @@ class ChatService {
         if (offerId.isEmpty) {
           throw StateError('Offer item information is incomplete.');
         }
-        final offerDocumentRef = _firestore.collection('offers').doc(offerId);
+        final offerDocumentRef = CompanyFirebase.collection('offers').doc(offerId);
         offerItemRef = offerDocumentRef.collection('items').doc(itemId);
         offerReservationRef =
             offerItemRef.collection('reservations').doc(buyerId);
@@ -1341,7 +1341,7 @@ class ChatService {
           throw StateError('Product information is incomplete.');
         }
         final productDocumentRef =
-            _firestore.collection('products').doc(productId);
+            CompanyFirebase.collection('products').doc(productId);
         final reservationDocumentRef =
             productDocumentRef.collection('reservations').doc(buyerId);
         final orderDocumentRef =
@@ -1569,7 +1569,7 @@ class ChatService {
     if (user == null) throw StateError('User must be signed in.');
     if (chatId.isEmpty) throw ArgumentError('Chat ID is required.');
 
-    final chatRef = _firestore.collection('chats').doc(chatId);
+    final chatRef = CompanyFirebase.collection('chats').doc(chatId);
     await _firestore.runTransaction((transaction) async {
       final chatSnapshot = await transaction.get(chatRef);
       if (!chatSnapshot.exists) throw StateError('Chat not found.');
@@ -1618,7 +1618,7 @@ class ChatService {
         if (expectedSource == 'offer') {
           final offerId = item['offerId'] as String? ?? '';
           if (offerId.isEmpty) throw StateError('Offer item information is incomplete.');
-          final offerRef = _firestore.collection('offers').doc(offerId);
+          final offerRef = CompanyFirebase.collection('offers').doc(offerId);
           final offerItemRef = offerRef.collection('items').doc(itemId);
           offerRefs.add(offerRef);
           sourceRefs.add(offerItemRef);
@@ -1631,7 +1631,7 @@ class ChatService {
           saleRefs.add(chatRef.collection('sales').doc('offer_${offerId}_${itemId}'));
         } else {
           final productId = item['productId'] as String? ?? itemId;
-          final productRef = _firestore.collection('products').doc(productId);
+          final productRef = CompanyFirebase.collection('products').doc(productId);
           final reservationRef = productRef.collection('reservations').doc(buyerId);
           offerRefs.add(null);
           sourceRefs.add(productRef);
@@ -1912,7 +1912,7 @@ class ChatService {
       sellerId: sellerId,
       chatType: 'offers',
     );
-    final ref = _firestore.collection('chats').doc(chatId);
+    final ref = CompanyFirebase.collection('chats').doc(chatId);
     final saleRef = ref.collection('sales').doc('offer_${offerId}_${itemId}');
 
     final item = <String, dynamic>{
@@ -2030,7 +2030,7 @@ class ChatService {
     final user = _auth.currentUser;
     if (user == null || chatId.isEmpty) return;
 
-    final chatRef = _firestore.collection('chats').doc(chatId);
+    final chatRef = CompanyFirebase.collection('chats').doc(chatId);
     try {
       final initial = await chatRef.get();
       if (!initial.exists) return;
@@ -2075,8 +2075,8 @@ class ChatService {
           if (source == 'offer') {
             final offerId = item['offerId'] as String? ?? '';
             if (offerId.isEmpty || itemId.isEmpty) continue;
-            offerRefs[offerId] = _firestore.collection('offers').doc(offerId);
-            final itemRef = _firestore.collection('offers').doc(offerId)
+            offerRefs[offerId] = CompanyFirebase.collection('offers').doc(offerId);
+            final itemRef = CompanyFirebase.collection('offers').doc(offerId)
                 .collection('items').doc(itemId);
             offerItemRefs['$offerId::$itemId'] = itemRef;
             reservationRefs['$offerId::$itemId'] =
@@ -2089,7 +2089,7 @@ class ChatService {
             final productId = item['productId'] as String? ?? itemId;
             if (productId.isNotEmpty) {
               final productRef =
-                  _firestore.collection('products').doc(productId);
+                  CompanyFirebase.collection('products').doc(productId);
               productRefs[productId] = productRef;
               productReservationRefs[productId] =
                   productRef.collection('reservations').doc(currentBuyerId);
@@ -2373,8 +2373,7 @@ class ChatService {
       return Stream.value(null);
     }
 
-    return _firestore
-        .collection('chats')
+    return CompanyFirebase.collection('chats')
         .doc(chatId)
         .snapshots()
         .map((snapshot) => snapshot.exists ? snapshot.data() : null);
@@ -2384,8 +2383,7 @@ class ChatService {
   /// Legacy chat arrays remain a UI fallback until old records are backfilled.
   Stream<List<Map<String, dynamic>>> watchChatOrders(String chatId) {
     if (chatId.isEmpty) return Stream.value(const []);
-    return _firestore
-        .collection('chats')
+    return CompanyFirebase.collection('chats')
         .doc(chatId)
         .collection('orders')
         .snapshots()
@@ -2403,8 +2401,7 @@ class ChatService {
   /// settledOrders compatibility array.
   Stream<List<Map<String, dynamic>>> watchChatSales(String chatId) {
     if (chatId.isEmpty) return Stream.value(const []);
-    return _firestore
-        .collection('chats')
+    return CompanyFirebase.collection('chats')
         .doc(chatId)
         .collection('sales')
         .snapshots()
@@ -2434,7 +2431,7 @@ class ChatService {
       return;
     }
 
-    final chatReference = _firestore.collection('chats').doc(chatId);
+    final chatReference = CompanyFirebase.collection('chats').doc(chatId);
     // Firestore rules validate membership on the batch itself, avoiding a
     // separate network read before the message is committed.
     final messageReference = _messagesCollection(chatId).doc();
@@ -2474,7 +2471,7 @@ class ChatService {
       throw ArgumentError.value(mediaType, 'mediaType');
     }
 
-    final chatRef = _firestore.collection('chats').doc(chatId);
+    final chatRef = CompanyFirebase.collection('chats').doc(chatId);
     // Membership is checked by Firestore security rules on this atomic batch.
     final trimmedCaption = caption.trim();
     final label = mediaType == 'image'
@@ -2553,7 +2550,7 @@ class ChatService {
       _ => latestText,
     };
 
-    await _firestore.collection('chats').doc(chatId).update({
+    await CompanyFirebase.collection('chats').doc(chatId).update({
       'lastMessage': latestPreview,
       'updatedAt': FieldValue.serverTimestamp(),
     });
@@ -2566,7 +2563,7 @@ class ChatService {
       return Stream.value(null);
     }
 
-    return _firestore.collection('chats').doc(chatId).snapshots().asyncMap((
+    return CompanyFirebase.collection('chats').doc(chatId).snapshots().asyncMap((
       chatSnapshot,
     ) async {
       if (!chatSnapshot.exists) {
@@ -2591,8 +2588,7 @@ class ChatService {
         return null;
       }
 
-      final profileSnapshot = await _firestore
-          .collection('seller_profiles')
+      final profileSnapshot = await CompanyFirebase.collection('seller_profiles')
           .doc(otherUserId)
           .get();
 
@@ -2633,7 +2629,7 @@ class ChatService {
       return Stream.value(const <Map<String, dynamic>>[]);
     }
 
-    final chatReference = _firestore.collection('chats').doc(chatId);
+    final chatReference = CompanyFirebase.collection('chats').doc(chatId);
 
     // Re-evaluate visible messages whenever either the chat cutoff or
     // the underlying message collection changes, without extra packages.
@@ -2691,8 +2687,7 @@ class ChatService {
       return Stream.value(const <Map<String, dynamic>>[]);
     }
 
-    return _firestore
-        .collection('chats')
+    return CompanyFirebase.collection('chats')
         .where('participants', arrayContains: user.uid)
         .orderBy('updatedAt', descending: true)
         .snapshots()
@@ -2765,7 +2760,7 @@ class ChatService {
       throw StateError('You must be signed in to clear a chat.');
     }
 
-    final chatReference = _firestore.collection('chats').doc(chatId);
+    final chatReference = CompanyFirebase.collection('chats').doc(chatId);
     final chatSnapshot = await chatReference.get();
 
     if (!chatSnapshot.exists) return;
@@ -2790,7 +2785,7 @@ class ChatService {
       return;
     }
 
-    await _firestore.collection('chats').doc(chatId).update({
+    await CompanyFirebase.collection('chats').doc(chatId).update({
       'lastReadBy.${user.uid}': FieldValue.serverTimestamp(),
     });
   }
