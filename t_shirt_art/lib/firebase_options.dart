@@ -1,6 +1,7 @@
-// T-Shirt Art must use its own Firebase project.
-// Regenerate this file with FlutterFire CLI after creating that project.
-// Do not copy FigHub Firebase credentials into this application.
+// T-Shirt Art uses the company's shared Firebase project and Authentication.
+// Generate this app's Android registration with FlutterFire CLI using the
+// existing company project; Firestore data remains isolated in database
+// 'tshirt-art'.
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
@@ -11,8 +12,9 @@ class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (!isConfigured) {
       throw UnsupportedError(
-        'T-Shirt Art Firebase is not configured. Create its dedicated '
-        'Firebase project and run FlutterFire CLI before enabling backend features.',
+        'T-Shirt Art Firebase app registration is not configured. Register '
+        'com.tshirtart.app in the shared company Firebase project and run '
+        'FlutterFire CLI before enabling backend features.',
       );
     }
     if (kIsWeb) {
@@ -28,7 +30,8 @@ class DefaultFirebaseOptions {
     }
   }
 
-  // Replace using FlutterFire CLI output for the T-Shirt Art project only.
+  // Replace using FlutterFire CLI output for the T-Shirt Art Android app
+  // registered inside the shared company Firebase project.
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'REPLACE_WITH_T_SHIRT_ART_API_KEY',
     appId: 'REPLACE_WITH_T_SHIRT_ART_ANDROID_APP_ID',
