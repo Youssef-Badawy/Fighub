@@ -415,7 +415,7 @@ export default {
           headers: { 'Content-Type': 'application/json' },
         });
       }
-      const databaseId = appId === 't_shirt_art' ? 'tshirt-art' : '(default)';
+      const databaseId = '(default)';
       const {
         userId,
         chatId,
