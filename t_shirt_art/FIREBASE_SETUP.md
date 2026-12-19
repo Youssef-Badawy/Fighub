@@ -32,11 +32,19 @@ T-Shirt Art وFigHub يستخدمان مشروع Firebase واحدًا وFirebas
 - الفهارس: `t_shirt_art/firestore.indexes.json`
 - إعداد النشر الخاص بالتطبيق: `t_shirt_art/firebase.json`
 
-بعد إنشاء قاعدة `tshirt-art` ومراجعة القواعد، نفّذ من مجلد `fighub`:
+**النشر منفصل عمدًا حتى لا تتأثر قاعدة FigHub:**
+
+من مجلد `fighub` لنشر قواعد وفهارس FigHub على قاعدة `(default)` فقط:
 ```sh
 firebase deploy --only firestore:rules,firestore:indexes --project fighub-egypt-2026
 ```
-إعداد Firebase CLI يوجّه قواعد وفهارس FigHub إلى `(default)` وقواعد وفهارس T-Shirt Art إلى `tshirt-art`. لا تنفّذ النشر قبل التأكد من ظهور القاعدتين بالـ IDs الصحيحة.
+
+ومن مجلد `t_shirt_art` لنشر قواعد وفهارس T-Shirt Art على قاعدة `tshirt-art` فقط:
+```sh
+firebase deploy --only firestore:rules,firestore:indexes --project fighub-egypt-2026
+```
+
+كل مجلد يحتوي ملف `firebase.json` خاصًا به ويحدد قاعدة مختلفة. لا تنفّذ أمر النشر الثاني قبل إنشاء قاعدة `tshirt-art` ومراجعة القواعد، ولا تغيّر إعداد FigHub الافتراضي.
 
 ## 3. Cloudinary المشترك
 
@@ -51,8 +59,8 @@ firebase deploy --only firestore:rules,firestore:indexes --project fighub-egypt-
 - T-Shirt Art يرسل `appId: "t_shirt_art"` في طلبات الرفع والحذف والإشعارات.
 - Worker يوجه قراءة Firestore إلى قاعدة `tshirt-art` عند هذا النطاق، وإلى `(default)` لطلبات FigHub القديمة.
 - التغييرات البرمجية موجودة في `fighub/backend/worker.js` لكنها لا تصبح فعالة على الإنتاج إلا بعد اختبارها ونشرها.
-- احتفظ بسر `ONESIGNAL_REST_API_KEY` الحالي. بعد إنشاء OneSignal app منفصل لتطبيق Android ذي package `com.tshirtart.app` داخل حساب الشركة نفسه، أضف App ID الخاص به إلى إعداد Worker باسم `ONESIGNAL_TSHIRT_ART_APP_ID`. لا تستخدم App ID الخاص بـ FigHub.
-- OneSignal organization ومفتاح REST يمكن أن يكونا مشتركين، لكن لكل تطبيق OneSignal App ID منفصل حتى لا تختلط تسجيلات الأجهزة والإشعارات.
+- احتفظ بإعدادات FigHub الحالية دون تغيير. بعد إنشاء OneSignal app منفصل لتطبيق Android ذي package `com.tshirtart.app` داخل حساب الشركة نفسه، أضف App ID الخاص به إلى `ONESIGNAL_TSHIRT_ART_APP_ID`، وأنشئ REST API Key خاصًا بهذا التطبيق وضعه في `ONESIGNAL_TSHIRT_ART_REST_API_KEY`.
+- يمكن مشاركة حساب/Organization في OneSignal، لكن يجب أن يكون لكل تطبيق App ID وREST API Key مناسبين له؛ لا تستخدم مفتاح FigHub الخاص بتطبيق T-Shirt Art.
 
 ## 5. بوابة التحقق قبل الإطلاق
 
@@ -64,4 +72,4 @@ firebase deploy --only firestore:rules,firestore:indexes --project fighub-egypt-
 - اختبر أن Worker لا يرسل إشعارًا إلا لمشارك في محادثة داخل قاعدة التطبيق المطلوبة.
 - لا تنشر Worker أو قواعد الإنتاج قبل اكتمال الاختبارات.
 
-**الحالة:** الكود مُجهّز لاستخدام الخدمات المشتركة مع قاعدة بيانات T-Shirt Art مستقلة. إنشاء قاعدة `tshirt-art` وتسجيل Android app وإعداد OneSignal App ID ما زالت خطوات إعداد حساب/Console مطلوبة قبل التشغيل الكامل.
+**الحالة:** الكود مُجهّز لاستخدام الخدمات المشتركة مع قاعدة بيانات T-Shirt Art مستقلة. إنشاء قاعدة `tshirt-art` وتسجيل Android app وإعداد OneSignal App ID وREST API Key ما زالت خطوات إعداد حساب/Console مطلوبة قبل التشغيل الكامل.
