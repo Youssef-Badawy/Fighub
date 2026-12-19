@@ -1,3 +1,4 @@
+import 'company_firebase.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -187,13 +188,13 @@ class ProfilePage extends StatelessWidget {
               final user = FirebaseAuth.instance.currentUser;
 
               if (user == null) {
-                return FirebaseFirestore.instance
+                return CompanyFirebase.firestore
                     .collection('users')
                     .doc('__no_user__')
                     .get();
               }
 
-              return FirebaseFirestore.instance
+              return CompanyFirebase.firestore
                   .collection('users')
                   .doc(user.uid)
                   .get();
@@ -343,7 +344,7 @@ Future<void> _editShippingWhatsappNumber(
   final controller = TextEditingController();
 
   try {
-    final reference = FirebaseFirestore.instance
+    final reference = CompanyFirebase.firestore
         .collection('app_config')
         .doc('shipping');
     final snapshot = await reference.get();
