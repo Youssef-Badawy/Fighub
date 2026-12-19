@@ -752,6 +752,10 @@ service cloud.firestore {
 
     match /print_design_requests/{requestId} {
       allow create: if request.auth != null
+                    && request.resource.data.keys().hasOnly([
+                      'companyId', 'companyName', 'customerId', 'customerName',
+                      'category', 'notes', 'imageUrl', 'status', 'createdAt'
+                    ])
                     && request.auth.token.firebase.sign_in_provider != 'anonymous'
                     && exists(
                       /databases/$(database)/documents/users/$(request.auth.uid)
@@ -770,6 +774,9 @@ service cloud.firestore {
                     && get(
                       /databases/$(database)/documents/print_businesses/$(request.resource.data.companyId)
                     ).data.ownerId == request.resource.data.companyId
+                    && request.resource.data.companyName == get(
+                      /databases/$(database)/documents/print_businesses/$(request.resource.data.companyId)
+                    ).data.name
                     && exists(
                       /databases/$(database)/documents/users/$(request.resource.data.companyId)
                     )
