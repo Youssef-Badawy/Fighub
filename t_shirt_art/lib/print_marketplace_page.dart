@@ -545,6 +545,7 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
               itemBuilder: (context, index) {
                 final business = businesses[index];
                 final data = business.data();
+                final description = data['description']?.toString() ?? '';
                 final count = productsSnapshot.data!.docs
                     .where((product) => product.data()['sellerId'] == business.id)
                     .length;
@@ -564,7 +565,7 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     subtitle: Text(
-                      '${data['description'] ?? ''}\\n$count منتج في قسم $category',
+                      '$description\n$count منتج في قسم $category',
                     ),
                     isThreeLine: true,
                     trailing: const Icon(Icons.chevron_right_rounded),
