@@ -1,3 +1,4 @@
+import 'company_firebase.dart';
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -17,7 +18,7 @@ class AuthManager extends ChangeNotifier {
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore =
-      FirebaseFirestore.instance;
+      CompanyFirebase.firestore;
   final CloudinaryService _cloudinaryService =
       CloudinaryService();
   final SellerProfileService _sellerProfileService =
