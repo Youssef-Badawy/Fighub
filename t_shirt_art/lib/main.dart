@@ -1,3 +1,4 @@
+import 'brand_logo.dart';
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -16,42 +17,66 @@ import 'settings_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  runApp(const TShirtArtBootstrap());
+}
 
-  final settings = AppSettings();
-  try {
-    await settings.loadSettings().timeout(const Duration(seconds: 3));
-  } catch (error) {
-    debugPrint('T-Shirt Art settings load skipped: $error');
+/// Shows the branded first frame immediately, then initializes local settings
+/// and Firebase without leaving the user on a blank native window.
+class TShirtArtBootstrap extends StatefulWidget {
+  const TShirtArtBootstrap({super.key});
+
+  @override
+  State<TShirtArtBootstrap> createState() => _TShirtArtBootstrapState();
+}
+
+class _TShirtArtBootstrapState extends State<TShirtArtBootstrap> {
+  final AppSettings _settings = AppSettings();
+
+  bool? _firebaseReady;
+  AuthManager? _authManager;
+  String? _startupError;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_initialize());
   }
 
-  var firebaseReady = false;
-  String? startupError;
-  try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-    firebaseReady = true;
-  } catch (error, stackTrace) {
-    startupError = error.toString();
-    debugPrint('T-Shirt Art Firebase initialization failed: $error');
-    debugPrintStack(stackTrace: stackTrace);
-  }
+  Future<void> _initialize() async {
+    final settingsFuture = _settings
+        .loadSettings()
+        .timeout(const Duration(seconds: 3))
+        .catchError((Object error, StackTrace stackTrace) {
+      debugPrint('T-Shirt Art settings load skipped: $error');
+    });
 
-  final authManager = firebaseReady ? AuthManager() : null;
+    var firebaseReady = false;
+    String? startupError;
+    try {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+      firebaseReady = true;
+    } catch (error, stackTrace) {
+      startupError = error.toString();
+      debugPrint('T-Shirt Art Firebase initialization failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
 
-  // Render the first frame without waiting for anonymous sign-in or remote
-  // profile reads. Both used to add several seconds to cold startup.
-  runApp(TShirtArtApp(
-    settings: settings,
-    authManager: authManager,
-    firebaseReady: firebaseReady,
-    startupError: startupError,
-  ));
+    await settingsFuture;
+    if (!mounted) return;
 
-  if (authManager != null) {
+    final manager = firebaseReady ? AuthManager() : null;
+    setState(() {
+      _firebaseReady = firebaseReady;
+      _startupError = startupError;
+      _authManager = manager;
+    });
+
+    if (manager == null) return;
+
     unawaited(() async {
-      // Keep guest browsing available, but never hold the first frame while
-      // Firebase creates or restores the guest session.
+      // Guest sign-in and profile reads happen after the first frame.
       if (FirebaseAuth.instance.currentUser == null) {
         try {
           await FirebaseAuth.instance
@@ -63,12 +88,109 @@ Future<void> main() async {
       }
 
       try {
-        await authManager.load().timeout(const Duration(seconds: 9));
+        await manager.load().timeout(const Duration(seconds: 9));
       } catch (error, stackTrace) {
         debugPrint('T-Shirt Art background account load failed: $error');
         debugPrintStack(stackTrace: stackTrace);
       }
     }());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_firebaseReady == null) {
+      return const _TShirtArtSplash();
+    }
+
+    return TShirtArtApp(
+      settings: _settings,
+      authManager: _authManager,
+      firebaseReady: _firebaseReady!,
+      startupError: _startupError,
+    );
+  }
+}
+
+class _TShirtArtSplash extends StatelessWidget {
+  const _TShirtArtSplash();
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF5146E5),
+        ),
+      ),
+      home: Scaffold(
+        backgroundColor: const Color(0xFFFFFCF6),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 116,
+                height: 116,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF5146E5), Color(0xFFE84D83)],
+                  ),
+                  borderRadius: BorderRadius.circular(34),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF5146E5).withValues(alpha: .22),
+                      blurRadius: 28,
+                      offset: const Offset(0, 12),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: Image.memory(
+                    TShirtArtLogo.bytes,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.palette_rounded,
+                      color: Colors.white,
+                      size: 62,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                'T-Shirt Art',
+                style: TextStyle(
+                  color: Color(0xFF30294F),
+                  fontSize: 28,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'كل فكرة حلوة تستاهل تتطبع 🎨',
+                style: TextStyle(
+                  color: Color(0xFF716B86),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 28),
+              const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
