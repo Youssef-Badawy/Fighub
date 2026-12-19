@@ -94,7 +94,6 @@ class _PrintMarketplaceHome extends StatefulWidget {
 }
 
 class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
-  final _db = CompanyFirebase.firestore;
   String? _selectedCategory;
 
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _activeBusinessesStream =
