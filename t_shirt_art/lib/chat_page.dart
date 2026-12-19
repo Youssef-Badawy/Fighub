@@ -1,3 +1,4 @@
+import 'company_firebase.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -455,7 +456,7 @@ class _ChatPageState extends State<ChatPage> {
       if (legacyProductId.isNotEmpty &&
           !legacyProductId.startsWith('combined_') &&
           buyerId.isNotEmpty) {
-        final product = await FirebaseFirestore.instance
+        final product = await CompanyFirebase.firestore
             .collection('products')
             .doc(legacyProductId)
             .get();
@@ -493,7 +494,7 @@ class _ChatPageState extends State<ChatPage> {
     }
 
     try {
-      final config = await FirebaseFirestore.instance
+      final config = await CompanyFirebase.firestore
           .collection('app_config')
           .doc('shipping')
           .get();
