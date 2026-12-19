@@ -543,7 +543,7 @@ class _AddProductPageState extends State<AddProductPage> {
                 labelText: categoryLabel,
                 border: const OutlineInputBorder(),
               ),
-              items: FigHubInterests.all.map((value) {
+              items: TShirtArtInterests.all.map((value) {
                 return DropdownMenuItem(
                   value: value,
                   child: Text(
