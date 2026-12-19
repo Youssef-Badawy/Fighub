@@ -264,7 +264,7 @@ class ProductService {
       return true;
     } catch (error, stackTrace) {
       debugPrint(
-        'FIGHUB PRODUCT IMAGE CLEANUP PENDING (${reference.id}): $error',
+        'T_SHIRT_ART PRODUCT IMAGE CLEANUP PENDING (${reference.id}): $error',
       );
       debugPrintStack(stackTrace: stackTrace);
       return false;
