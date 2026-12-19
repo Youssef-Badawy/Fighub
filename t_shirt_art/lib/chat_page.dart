@@ -455,8 +455,7 @@ class _ChatPageState extends State<ChatPage> {
       if (legacyProductId.isNotEmpty &&
           !legacyProductId.startsWith('combined_') &&
           buyerId.isNotEmpty) {
-        final product = await CompanyFirebase.firestore
-            .collection('products')
+        final product = await CompanyFirebase.collection('products')
             .doc(legacyProductId)
             .get();
         final data = product.data();
@@ -493,8 +492,7 @@ class _ChatPageState extends State<ChatPage> {
     }
 
     try {
-      final config = await CompanyFirebase.firestore
-          .collection('app_config')
+      final config = await CompanyFirebase.collection('app_config')
           .doc('shipping')
           .get();
       if (!mounted) return;
