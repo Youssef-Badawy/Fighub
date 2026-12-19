@@ -26,8 +26,7 @@ class _AdminVerificationPageState
   bool _isProcessing = false;
 
   Stream<List<VerificationRequest>> _watchRequests() {
-    return _firestore
-        .collection('verification_requests')
+    return CompanyFirebase.collection('verification_requests')
         .orderBy(
           'createdAt',
           descending: true,
@@ -51,8 +50,7 @@ class _AdminVerificationPageState
       return null;
     }
 
-    final document = await _firestore
-        .collection('users')
+    final document = await CompanyFirebase.collection('users')
         .doc(userId)
         .get();
 
