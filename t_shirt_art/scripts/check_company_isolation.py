@@ -19,8 +19,8 @@ for source in (APP_ROOT / "lib").rglob("*.dart"):
         violations.append(f"{source.relative_to(REPO_ROOT)} still references the old FigHub interests helper")
 
 company_firebase = (APP_ROOT / "lib/company_firebase.dart").read_text(encoding="utf-8")
-if "databaseId = 'tshirt-art'" not in company_firebase:
-    violations.append("CompanyFirebase must point to the named tshirt-art database")
+if "databaseId = '(default)'" not in company_firebase or "collectionPrefix = 'tshirt_art_'" not in company_firebase:
+    violations.append("T-Shirt Art must use the default DB with a dedicated top-level collection prefix")
 
 cloudinary = (APP_ROOT / "lib/cloudinary_service.dart").read_text(encoding="utf-8")
 for expected in ("jcfyuify", "appId': 't_shirt_art'", "fighub.youssef-khaled-badawy.workers.dev"):
@@ -52,8 +52,8 @@ for expected in (
         violations.append(f"Shared Worker catalog isolation is missing: {expected}")
 
 firebase_config = json.loads((APP_ROOT / "firebase.json").read_text(encoding="utf-8"))
-if firebase_config.get("firestore", {}).get("database") != "tshirt-art":
-    violations.append("T-Shirt Art firebase.json must target only the tshirt-art database")
+if firebase_config.get("firestore", {}).get("database") != "(default)" or firebase_config.get("firestore", {}).get("rules") != "../fighub/firestore.rules":
+    violations.append("T-Shirt Art rules deployment must target the shared default database and combined rules file")
 
 fighub_config = json.loads((REPO_ROOT / "fighub/firebase.json").read_text(encoding="utf-8"))
 if fighub_config.get("firestore", {}).get("database", "(default)") != "(default)":
