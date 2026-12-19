@@ -1,3 +1,4 @@
+import 'company_firebase.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -266,7 +267,7 @@ class _AuthProfileHeaderState extends State<AuthProfileHeader> {
               ),
               if (FirebaseAuth.instance.currentUser != null)
                 StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                  stream: FirebaseFirestore.instance
+                  stream: CompanyFirebase.firestore
                       .collection('seller_profiles')
                       .doc(FirebaseAuth.instance.currentUser!.uid)
                       .snapshots(),
