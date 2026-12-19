@@ -14,7 +14,7 @@ class SellerRatingService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
   CollectionReference<Map<String, dynamic>> get _reviews =>
-      _db.collection('seller_reviews');
+      CompanyFirebase.collection('seller_reviews');
 
   Stream<SellerRatingSummary> watchSummary(String sellerId) {
     return _reviews
@@ -41,8 +41,7 @@ class SellerRatingService {
     final previousReview = await _reviews.doc('${sellerId}_${user.uid}').get();
     if (previousReview.exists) return null;
 
-    final products = await _db
-        .collection('products')
+    final products = await CompanyFirebase.collection('products')
         .where('sellerId', isEqualTo: sellerId)
         .get();
 
@@ -75,7 +74,7 @@ class SellerRatingService {
       throw ArgumentError('التعليق يجب ألا يزيد عن 300 حرف.');
     }
 
-    final productRef = _db.collection('products').doc(productId);
+    final productRef = CompanyFirebase.collection('products').doc(productId);
     final reviewRef = _reviews.doc('${sellerId}_${user.uid}');
 
     await _db.runTransaction((transaction) async {
