@@ -1,3 +1,4 @@
+import 'company_firebase.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -8,7 +9,7 @@ import 'chat_service.dart';
 import 'cloudinary_service.dart';
 
 class OfferService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseFirestore _firestore = CompanyFirebase.firestore;
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
