@@ -8,9 +8,9 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 class CloudinaryService {
-  static const String _cloudName = 'jcfyuify';
+  static const String _cloudName = 'REPLACE_WITH_T_SHIRT_ART_CLOUDINARY_CLOUD';
   static const String _workerUrl =
-      'https://fighub.youssef-khaled-badawy.workers.dev';
+      'https://REPLACE_WITH_T_SHIRT_ART_WORKER_URL';
 
   static const int _maxImageBytes = 25 * 1024 * 1024;
   static const int _maxVideoBytes = 100 * 1024 * 1024;
@@ -60,8 +60,8 @@ class CloudinaryService {
         .toList();
   }
 
-  /// Best-effort rollback is intentionally paused until the Worker can
-  /// prove that an uploaded URL is not referenced by any FigHub record.
+  /// Best-effort rollback is intentionally paused until the dedicated T-Shirt Art Worker
+  /// can prove that an uploaded URL is not referenced by any T-Shirt Art record.
   /// Keep this method non-throwing so a failed cleanup never masks the
   /// original upload/Firestore error or interrupts the caller's error flow.
   Future<void> deleteUnattachedAssets(List<String> assetUrls) async {
@@ -75,7 +75,7 @@ class CloudinaryService {
     // that is guaranteed to return 409 until authoritative reference checks
     // are implemented on the Worker.
     debugPrint(
-      'FIGHUB ORPHANED CLOUDINARY ASSETS: cleanup is paused for ${urls.length} asset(s).',
+      'T-SHIRT ART ORPHANED CLOUDINARY ASSETS: cleanup is paused for ${urls.length} asset(s).',
     );
   }
 
