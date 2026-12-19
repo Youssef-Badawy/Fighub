@@ -23,6 +23,9 @@
 أوامر البناء:
 ```sh
 flutter pub get
+python3 scripts/extract_logo.py
+dart run flutter_launcher_icons
+dart format lib
 flutter analyze
 flutter test
 flutter build apk --debug
