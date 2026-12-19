@@ -35,7 +35,22 @@ jobs:
       - run: dart format lib
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - run: flutter build apk --debug
+      - name: Build Android debug APK with dependency retry
+        shell: bash
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "Android build attempt $attempt/4"
+            if flutter build apk --debug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 30))
+              echo "Build failed; waiting ${delay}s before retry (temporary Maven/Gradle rate limits can clear)."
+              sleep "$delay"
+            fi
+          done
+          echo "Android build failed after four attempts."
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: t-shirt-art-debug-apk
