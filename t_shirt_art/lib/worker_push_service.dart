@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 
 class WorkerPushService {
   static const String _workerUrl =
-      'https://REPLACE_WITH_T_SHIRT_ART_WORKER_URL';
+      'https://fighub.youssef-khaled-badawy.workers.dev';
 
   Future<void> sendPush({
     required String userId,
@@ -33,6 +33,7 @@ class WorkerPushService {
         'Authorization': 'Bearer $idToken',
       },
       body: jsonEncode({
+        'appId': 't_shirt_art',
         'userId': userId,
         'chatId': chatId,
         'messageId': messageId,
