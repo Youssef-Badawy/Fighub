@@ -1,6 +1,7 @@
 {
   "firestore": {
     "database": "(default)",
-    "rules": "../fighub/firestore.rules"
+    "rules": "../fighub/firestore.rules",
+    "indexes": "../fighub/firestore.indexes.json"
   }
 }
