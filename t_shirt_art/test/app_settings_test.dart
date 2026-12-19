@@ -10,8 +10,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('T-Shirt Art uses its own named Firestore database', () {
-    expect(CompanyFirebase.databaseId, 'tshirt-art');
+  test('T-Shirt Art uses the shared default database with its own namespace', () {
+    expect(CompanyFirebase.databaseId, '(default)');
+    expect(CompanyFirebase.collectionPrefix, 'tshirt_art_');
   });
 
   test('Arabic is the default language', () async {
