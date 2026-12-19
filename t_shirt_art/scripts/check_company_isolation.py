@@ -27,14 +27,14 @@ for expected in ("jcfyuify", "appId': 't_shirt_art'", "fighub.youssef-khaled-bad
     if expected not in cloudinary:
         violations.append(f"Cloudinary integration is missing expected shared-service setting: {expected}")
 
-rules = (APP_ROOT / "firestore.rules").read_text(encoding="utf-8")
+rules = (REPO_ROOT / "fighub/firestore.rules").read_text(encoding="utf-8")
 if "officialCatalog" not in rules or ".data.get('role', 'user') != 'admin'" not in rules:
     violations.append("Design requests must be customer-only and target the app's official admin catalog")
 if "request.resource.data.imageUrl.size() > 0" in rules:
     violations.append("Design request reference images must remain optional")
 
 worker = (REPO_ROOT / "fighub/backend/worker.js").read_text(encoding="utf-8")
-for expected in ("tshirt-art", "t_shirt_art", "ONESIGNAL_TSHIRT_ART_APP_ID", "ONESIGNAL_TSHIRT_ART_REST_API_KEY"):
+for expected in ("tshirt_art_", "t_shirt_art", "ONESIGNAL_TSHIRT_ART_APP_ID", "ONESIGNAL_TSHIRT_ART_REST_API_KEY", "firestoreCollectionName"):
     if expected not in worker:
         violations.append(f"Shared Worker is missing app-scoped routing: {expected}")
 
@@ -66,6 +66,13 @@ for resource in (APP_ROOT / "android/app/src/main/res").rglob("*.xml"):
 android_gradle = (APP_ROOT / "android/app/build.gradle.kts").read_text(encoding="utf-8")
 if 'applicationId = "com.tshirtart.app"' not in android_gradle:
     violations.append("Android applicationId must remain com.tshirtart.app")
+
+for source in (APP_ROOT / "lib").rglob("*.dart"):
+    content = source.read_text(encoding="utf-8")
+    if re.search(r"(?:_firestore|_db)\\s*\\.collection\\s*\\(", content):
+        violations.append(f"{source.relative_to(REPO_ROOT)} still accesses an un-namespaced root collection")
+    if "CompanyFirebase.firestore.collection(" in content:
+        violations.append(f"{source.relative_to(REPO_ROOT)} bypasses the T-Shirt Art collection namespace")
 
 if violations:
     print("Company isolation checks failed:")
