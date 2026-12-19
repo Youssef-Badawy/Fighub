@@ -7,7 +7,7 @@ APP_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = APP_ROOT.parent
 violations = []
 
-for source in (APP_ROOT / "lib").glob("*.dart"):
+for source in (APP_ROOT / "lib").rglob("*.dart"):
     text = source.read_text(encoding="utf-8")
     if source.name != "company_firebase.dart" and re.search(r"FirebaseFirestore\.instance\b", text):
         violations.append(f"{source.relative_to(REPO_ROOT)} uses the default Firestore instance")
