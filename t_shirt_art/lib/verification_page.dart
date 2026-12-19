@@ -3,7 +3,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'cloudinary_service.dart';
 import 'verification_model.dart';
-import 'fighub_image_picker.dart';
+import 'tshirt_art_image_picker.dart';
 import 'verification_service.dart';
 
 class VerificationPage extends StatefulWidget {
@@ -38,7 +38,7 @@ class _VerificationPageState
     }
 
     try {
-      final image = await FigHubImagePicker.pickAndCrop(
+      final image = await TShirtArtImagePicker.pickAndCrop(
         context,
         imageQuality: 85,
         maxWidth: 2000,
