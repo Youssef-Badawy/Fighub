@@ -121,6 +121,10 @@ async function deleteCloudinaryAsset(assetUrl, env, expectedFolders = ['fighub']
   }
 }
 
+function firestoreCollectionName(appId, collection) {
+  return appId === 't_shirt_art' ? `tshirt_art_${collection}` : collection;
+}
+
 async function readFirestoreDocument(path, idToken, databaseId = '(default)') {
   const response = await fetch(
       `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/${(databaseId === '(default)' ? '(default)' : encodeURIComponent(databaseId))}/documents/${path}`,
@@ -157,9 +161,9 @@ async function handleCloudinaryUploadSignature(body, payload, idToken, env) {
       });
     }
     const userDocument = await readFirestoreDocument(
-      `users/${encodeURIComponent(payload.sub)}`,
+      `${firestoreCollectionName(appId, 'users')}/${encodeURIComponent(payload.sub)}`,
       idToken,
-      'tshirt-art',
+      '(default)',
     );
     if (readStringField(userDocument?.fields, 'role') !== 'admin') {
       return new Response(JSON.stringify({ error: 'Administrator role required for catalog uploads' }), {
@@ -226,7 +230,7 @@ async function handleCloudinaryDeletion(body, payload, idToken, env) {
       headers: { 'Content-Type': 'application/json' },
     });
   }
-  const databaseId = appId === 't_shirt_art' ? 'tshirt-art' : '(default)';
+  const databaseId = '(default)';
   const expectedFolders = appId === 't_shirt_art'
     ? ['t_shirt_art']
     : ['fighub', 'fighub_catalog', 'fighub_products'];
@@ -239,8 +243,8 @@ async function handleCloudinaryDeletion(body, payload, idToken, env) {
   }
 
   const parentPath = ownerType === 'product'
-      ? `products/${encodeURIComponent(ownerId)}`
-      : `offers/${encodeURIComponent(ownerId)}`;
+      ? `${firestoreCollectionName(appId, 'products')}/${encodeURIComponent(ownerId)}`
+      : `${firestoreCollectionName(appId, 'offers')}/${encodeURIComponent(ownerId)}`;
   const parent = await readFirestoreDocument(parentPath, idToken, databaseId);
   if (!parent || readStringField(parent.fields, 'sellerId') !== payload.sub) {
     return new Response(JSON.stringify({ error: 'Owner verification failed' }), {
@@ -292,7 +296,7 @@ async function handleCloudinaryDeletion(body, payload, idToken, env) {
         });
       }
       const source = await readFirestoreDocument(
-          `offers/${encodeURIComponent(ownerId)}/items/${encodeURIComponent(item.itemId)}`,
+          `${firestoreCollectionName(appId, 'offers')}/${encodeURIComponent(ownerId)}/items/${encodeURIComponent(item.itemId)}`,
           idToken,
           databaseId,
       );
@@ -439,7 +443,7 @@ export default {
       // arbitrary recipients. Read the chat using the caller's token so
       // Firestore security rules verify membership before sending.
       const chatResponse = await fetch(
-        `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/${(databaseId === '(default)' ? '(default)' : encodeURIComponent(databaseId))}/documents/chats/${encodeURIComponent(chatId)}`,
+        `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/${(databaseId === '(default)' ? '(default)' : encodeURIComponent(databaseId))}/documents/${firestoreCollectionName(appId, 'chats')}/${encodeURIComponent(chatId)}`,
         {
           headers: {
             Authorization: `Bearer ${idToken}`,
@@ -480,7 +484,7 @@ export default {
       // Only deliver a push for a message that actually exists in this chat
       // and was created by the authenticated caller.
       const messageResponse = await fetch(
-        `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/${(databaseId === '(default)' ? '(default)' : encodeURIComponent(databaseId))}/documents/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}`,
+        `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/${(databaseId === '(default)' ? '(default)' : encodeURIComponent(databaseId))}/documents/${firestoreCollectionName(appId, 'chats')}/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}`,
         {
           headers: {
             Authorization: `Bearer ${idToken}`,
