@@ -1,15 +1,25 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 
-/// Company-wide identity is shared through Firebase Authentication.
-/// Each app gets its own named Firestore database in the same Firebase project.
+/// Authentication is shared, but every T-Shirt Art business collection is
+/// isolated by a dedicated top-level collection prefix in the default DB.
 class CompanyFirebase {
   CompanyFirebase._();
 
-  static const String databaseId = 'tshirt-art';
+  static const String databaseId = '(default)';
+  static const String collectionPrefix = 'tshirt_art_';
 
   static FirebaseFirestore get firestore => FirebaseFirestore.instanceFor(
         app: Firebase.app(),
         databaseId: databaseId,
       );
+
+  /// Use only for top-level T-Shirt Art collections. Nested subcollections
+  /// (messages, items, notifications, etc.) keep their local names.
+  static CollectionReference<Map<String, dynamic>> collection(String name) {
+    if (name.isEmpty || name.contains('/')) {
+      throw ArgumentError.value(name, 'name', 'Expected a top-level collection');
+    }
+    return firestore.collection('$collectionPrefix$name');
+  }
 }
