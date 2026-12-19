@@ -12,13 +12,13 @@
 - Firebase project واحد: `fighub-egypt-2026`.
 - Firebase Authentication واحد: نفس البريد وكلمة المرور ونفس UID عبر التطبيقات.
 - قاعدة Firestore افتراضية لـ FigHub، وقاعدة مسماة `tshirt-art` لتطبيق T-Shirt Art؛ لكل قاعدة قواعد أمان وفهارس منفصلة.
-- Cloudinary cloud واحد: `jcfyuify`، مع مجلدات منفصلة `fighub/` و `t_shirt_art/`.
+- Cloudinary cloud واحد: `jcfyuify`، مع مجلدات منفصلة `fighub/` و`t_shirt_art/`.
 - Cloudflare Worker واحد، مع توجيه الطلبات حسب `appId` والتحقق من ملكية البيانات داخل قاعدة التطبيق المطلوبة.
-- OneSignal organization ومفتاح REST مشتركين، لكن لكل تطبيق OneSignal App ID مستقل لتسجيل الأجهزة والإشعارات.
+- يمكن مشاركة حساب/Organization في OneSignal، لكن لكل تطبيق OneSignal App ID وREST API Key مستقلان.
 - صلاحية الإدارة في قاعدة T-Shirt Art منفصلة عن صلاحية الإدارة في FigHub.
 
 ## الإعداد والبناء
-راجع `FIREBASE_SETUP.md` لإنشاء قاعدة `tshirt-art`، وتسجيل Android app داخل مشروع الشركة، وإعداد OneSignal app الخاص بالتطبيق.
+راجع `FIREBASE_SETUP.md` لإنشاء قاعدة `tshirt-art`، وتسجيل Android app داخل مشروع الشركة، وإعداد OneSignal app ومفتاح REST الخاص بالتطبيق.
 
 أوامر البناء:
 ```sh
