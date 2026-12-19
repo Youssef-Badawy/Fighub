@@ -1,3 +1,4 @@
+import 'company_firebase.dart';
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -9,7 +10,7 @@ import 'worker_push_service.dart';
 
 // Keep chat reservation updates and settlement history in one shared thread.
 class ChatService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseFirestore _firestore = CompanyFirebase.firestore;
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
