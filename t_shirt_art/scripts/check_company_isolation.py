@@ -29,6 +29,7 @@ for expected in ("jcfyuify", "appId': 't_shirt_art'", "fighub.youssef-khaled-bad
 
 rules = (REPO_ROOT / "fighub/firestore.rules").read_text(encoding="utf-8")
 tshirt_rules = rules.split("// T-Shirt Art isolated collections", 1)[-1]
+tshirt_rules_compact = re.sub(r"\\s+", " ", tshirt_rules)
 if "officialCatalog" not in tshirt_rules or ".data.get('role', 'user') != 'admin'" not in tshirt_rules:
     violations.append("Design requests must be customer-only and target the app's official admin catalog")
 if "request.resource.data.imageUrl.size() > 0" in tshirt_rules:
@@ -44,7 +45,7 @@ for expected in (
     ".data.sellerId == resource.data.sellerId",
     "hasOnly(['stockQuantity', 'lastOrderId', 'updatedAt'])",
 ):
-    if expected not in tshirt_rules:
+    if re.sub(r"\\s+", " ", expected) not in tshirt_rules_compact:
         violations.append(f"Print stock decrement is not bound to its matching order: {expected}")
 for collection in ("products", "app_config", "users", "seller_profiles", "seller_reviews", "offers", "verification_requests", "print_businesses", "print_products", "print_design_requests", "chats"):
     if f"match /tshirt_art_{collection}/" not in tshirt_rules:
