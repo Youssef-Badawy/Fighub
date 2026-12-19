@@ -8,7 +8,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:record/record.dart';
 import 'package:image_picker/image_picker.dart';
 
-import 'fighub_image_picker.dart';
+import 'tshirt_art_image_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -142,7 +142,7 @@ class _ChatPageState extends State<ChatPage> {
       }
 
       final path =
-          '${Directory.systemTemp.path}/fighub_voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+          '${Directory.systemTemp.path}/tshirt_art_voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
 
       await _audioRecorder.start(
         const RecordConfig(encoder: AudioEncoder.aacLc, numChannels: 1),
@@ -225,11 +225,11 @@ class _ChatPageState extends State<ChatPage> {
         try {
           await cloudinary.deleteUnattachedAssets([uploadedUrl]);
         } catch (cleanupError, cleanupStackTrace) {
-          debugPrint('FIGHUB CHAT AUDIO ROLLBACK ERROR: $cleanupError');
+          debugPrint('T_SHIRT_ART CHAT AUDIO ROLLBACK ERROR: $cleanupError');
           debugPrintStack(stackTrace: cleanupStackTrace);
         }
       }
-      debugPrint('FIGHUB CHAT AUDIO SEND ERROR: $error');
+      debugPrint('T_SHIRT_ART CHAT AUDIO SEND ERROR: $error');
       debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
       final details = error.toString();
@@ -331,7 +331,7 @@ class _ChatPageState extends State<ChatPage> {
     try {
       final picker = ImagePicker();
       final file = selectedType == 'image'
-          ? await FigHubImagePicker.pickAndCrop(context)
+          ? await TShirtArtImagePicker.pickAndCrop(context)
           : await picker.pickVideo(source: ImageSource.gallery);
 
       if (!mounted || file == null) return;
@@ -355,11 +355,11 @@ class _ChatPageState extends State<ChatPage> {
         try {
           await cloudinary.deleteUnattachedAssets([uploadedUrl]);
         } catch (cleanupError, cleanupStackTrace) {
-          debugPrint('FIGHUB CHAT MEDIA ROLLBACK ERROR: $cleanupError');
+          debugPrint('T_SHIRT_ART CHAT MEDIA ROLLBACK ERROR: $cleanupError');
           debugPrintStack(stackTrace: cleanupStackTrace);
         }
       }
-      debugPrint('FIGHUB CHAT MEDIA SEND ERROR: $error');
+      debugPrint('T_SHIRT_ART CHAT MEDIA SEND ERROR: $error');
       debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
       final details = error.toString();
@@ -680,7 +680,7 @@ class _ChatPageState extends State<ChatPage> {
       }
 
       final message = [
-        'بيانات شحنة FigHub',
+        'بيانات شحنة T-Shirt Art',
         '',
         '===== استلام الشحنة من البائع =====',
         'اسم البائع: ${details['sellerName']}',
@@ -1900,7 +1900,7 @@ class _ChatVideoPlayerState extends State<_ChatVideoPlayer> {
         _started = true;
       });
     } catch (error) {
-      debugPrint('FIGHUB CHAT VIDEO PLAYER ERROR: $error');
+      debugPrint('T_SHIRT_ART CHAT VIDEO PLAYER ERROR: $error');
       await controller.dispose();
       if (identical(_controller, controller)) _controller = null;
       if (mounted) {
