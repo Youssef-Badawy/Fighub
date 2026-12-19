@@ -1,66 +1,76 @@
 # T-Shirt Art — Release Readiness
 
-Last verified checkpoint: 2026-12-19
+Last reviewed: 2026-12-19
 Branch: `feat/t-shirt-art-standalone`
-Verified source commit: `3ffb405b13da51e9b2a058d3b141866a655c1e64`
+PR: [#14 — T-Shirt Art: company-shared printing app with unified accounts](https://github.com/Youssef-Badawy/Fighub/pull/14)
 
-## Verified in GitHub Actions
+## Latest verified GitHub Actions
 
-Workflow run: [T-Shirt Art Flutter checks](https://github.com/Youssef-Badawy/Fighub/actions/runs/50495530673)
+The latest PR-head commit at review time is `4736266151bb142dc7f76422620aea25957e84b2`.
 
-- Worker JavaScript syntax check passed.
-- Company collection-isolation checker passed.
-- Combined Firestore rules loaded successfully in the Firestore Emulator.
-- `flutter analyze --no-fatal-infos` passed.
-- `flutter test` passed.
-- Android Debug APK build passed.
-- Artifact `t-shirt-art-debug-apk` uploaded successfully (about 91.6 MB; expires 2026-12-26).
+- [T-Shirt Art Flutter checks — run 156](https://github.com/Youssef-Badawy/Fighub/actions/runs/50496552911): passed. Worker syntax, collection-isolation check, Firestore Emulator rule loading, Flutter analyze, Flutter tests, Android Debug APK build and artifact upload all passed.
+- [FigHub Flutter checks — run 1043](https://github.com/Youssef-Badawy/Fighub/actions/runs/50496552940): passed.
+- [FigHub debug APK — run 465](https://github.com/Youssef-Badawy/Fighub/actions/runs/50496552943): passed.
 
-## Required before production
+T-Shirt Art artifact: `t-shirt-art-debug-apk`, about 91.6 MB, expires 2026-12-26.
+FigHub artifact: `fighub-debug-apk-b17a241273c0b56b7a55ca8386f9f89d15826195`, about 91.7 MB, expires 2026-12-26.
 
-### 1. OneSignal
+These are Debug test builds, not signed release builds. Passing CI does not prove live Firebase, Cloudinary, OneSignal, or device-to-device behavior.
 
-The Flutter app currently has a deliberate placeholder in `lib/one_signal_service.dart`:
+## Production blockers
+
+### OneSignal is not configured for T-Shirt Art
+
+The Flutter app still contains the placeholder in `lib/one_signal_service.dart`:
 
 `REPLACE_WITH_T_SHIRT_ART_ONESIGNAL_APP_ID`
 
-Create/register the Android app in OneSignal using package ID `com.tshirtart.app`, then replace the placeholder with its public App ID. Do not put the REST API key in Flutter or Git.
-
-Configure these Cloudflare Worker secrets for the T-Shirt Art app:
+Register an OneSignal Android app for package ID `com.tshirtart.app`, then put its public App ID in that file. Configure the matching Worker secrets without committing the REST key:
 
 ```sh
 npx wrangler secret put ONESIGNAL_TSHIRT_ART_APP_ID --config fighub/wrangler.jsonc
 npx wrangler secret put ONESIGNAL_TSHIRT_ART_REST_API_KEY --config fighub/wrangler.jsonc
 ```
 
-The App ID is not a REST secret, but the Worker uses its own configured value so both values must refer to the same OneSignal app. Verify delivery on two real devices after deployment.
+The FigHub Worker deploy workflow currently checks the existing Worker health and FigHub integration configuration. It does not itself prove T-Shirt Art push delivery. Verify notifications on two real devices.
 
-### 2. Firebase and Worker
+### Cloudflare Worker deployment
 
-- Keep the combined production rules and indexes in sync between `fighub/` and `t_shirt_art/`.
-- Re-run Emulator validation before deploying.
-- Review the combined rules against existing FigHub behavior and T-Shirt Art test accounts.
-- Deploy the combined Firestore rules/indexes and Worker only after explicit release approval.
-- Verify Cloudinary credentials are configured as Worker secrets; never commit them.
+The shared Worker code has passed syntax checks, but the latest T-Shirt Art changes have not been confirmed deployed to production. The repository contains a manual GitHub Actions workflow named **FigHub Worker deploy then Android debug APK**. It requires repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; the workflow deploys the shared Worker and then builds FigHub's Debug APK.
 
-### 3. Security boundary
+Before running it, verify Cloudflare Worker secrets exist:
+- `ONESIGNAL_REST_API_KEY` (existing FigHub)
+- `CLOUDINARY_API_KEY`
+- `CLOUDINARY_API_SECRET`
+- `ONESIGNAL_TSHIRT_ART_APP_ID`
+- `ONESIGNAL_TSHIRT_ART_REST_API_KEY`
 
-T-Shirt Art top-level collections use the `tshirt_art_` prefix in the shared `(default)` Firestore database. This is logical namespacing, not a hard client security boundary, because both apps share Firebase Authentication and Firestore. Any data exposed by existing FigHub rules to authenticated users may also be accessible to the same UID through another client. A hard boundary requires a separate Firebase project/default database or a separately billed named database.
+Do not expose secret values in logs, Flutter, Firestore, or Git.
 
-### 4. Release build and device validation
+### Firestore production rules
 
-The current artifact is a Debug build for testing, not a Play Store release. Before publishing:
-- Test sign-in/sign-out and same-account behavior in both apps.
-- Test products, offers, reservations, chat, read/delivery state, and notifications.
-- Test image/video upload and deletion, including app-folder ownership.
-- Test customer design requests and admin-only catalog management.
-- Build and validate a signed Android Release APK/AAB.
+The combined rules and indexes are mirrored between `fighub/` and `t_shirt_art/`; CI confirms the copies match and the emulator loads the rules. Production rules have not been deployed as part of this PR. Deploy only after a final review against existing FigHub access patterns and testing both apps with separate customer/admin accounts.
+
+## Architecture and security boundary
+
+Both apps share Firebase project `fighub-egypt-2026`, Firebase Authentication, and Firestore `(default)`. T-Shirt Art top-level collections use the `tshirt_art_` prefix. This is logical namespacing, not a hard client security boundary: records already exposed by FigHub rules to authenticated users may also be reachable by the same UID through another client. A hard boundary requires a separate Firebase project/default database or a separately billed named database.
+
+## Device validation before release
+
+- Sign-in/sign-out and same-account behavior in both apps.
+- Products, offers, reservations, chat, message delivery/read state.
+- Push notifications on two physical devices for each app.
+- Image/video/audio upload and deletion, including app-folder ownership.
+- Customer design requests and admin-only catalog management.
+- Seller/admin permissions using separate test accounts.
+- Signed Android Release APK/AAB, install/upgrade test, and final regression.
 
 ## Current status
 
-- CI and Debug APK: passed for the source commit above.
-- OneSignal: not configured in source yet; Worker secret presence/delivery not verified.
-- Production Firestore deployment: not performed.
-- Production Worker deployment: not performed.
-- PR #14: remains Draft and unmerged.
+- CI and Debug APKs: passed for latest PR-head validation.
+- OneSignal T-Shirt Art: placeholder remains; live push not verified.
+- Cloudinary: Worker code checks passed; production credentials/configuration and live upload/delete not re-verified in this pass.
+- Production Firestore rules: not deployed by this PR.
+- Production Worker: latest shared Worker changes not confirmed deployed.
+- PR #14: open, Draft, unmerged.
 - Play Store Release: not built or published.
