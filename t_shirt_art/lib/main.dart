@@ -81,11 +81,13 @@ class _TShirtArtAppState extends State<TShirtArtApp> {
   void initState() {
     super.initState();
     widget.settings.addListener(_refresh);
+    widget.authManager?.addListener(_refresh);
   }
 
   @override
   void dispose() {
     widget.settings.removeListener(_refresh);
+    widget.authManager?.removeListener(_refresh);
     super.dispose();
   }
 
