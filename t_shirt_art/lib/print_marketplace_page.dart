@@ -6,7 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import 'fighub_image_picker.dart';
+import 'tshirt_art_image_picker.dart';
 import 'brand_logo.dart';
 
 import 'chat_service.dart';
@@ -722,7 +722,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
             if (_printSizePrices.containsKey(category)) DropdownButtonFormField<String>(value: selectedSize, decoration: const InputDecoration(labelText: 'المقاس'), items: _printSizePrices[category]!.keys.map((size) => DropdownMenuItem(value: size, child: Text(size))).toList(), onChanged: (v) => refresh(() { selectedSize = v; if (v != null) price.text = _printSizePrices[category]![v].toString(); })),
             TextFormField(controller: description, maxLines: 2, decoration: const InputDecoration(labelText: 'وصف المنتج')),
             const SizedBox(height: 10),
-            OutlinedButton.icon(onPressed: () async { final files = await FigHubImagePicker.pickAndCrop(context, imageQuality: 90, maxWidth: 2500, maxHeight: 2500); if (files != null) refresh(() => image = files); }, icon: const Icon(Icons.image), label: Text(image == null ? 'اختيار صورة المنتج (مطلوب)' : 'تم اختيار الصورة')),
+            OutlinedButton.icon(onPressed: () async { final files = await TShirtArtImagePicker.pickAndCrop(context, imageQuality: 90, maxWidth: 2500, maxHeight: 2500); if (files != null) refresh(() => image = files); }, icon: const Icon(Icons.image), label: Text(image == null ? 'اختيار صورة المنتج (مطلوب)' : 'تم اختيار الصورة')),
           ])),
         ),
         actions: [
@@ -787,7 +787,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
         try {
           await cloudinary.deleteUnattachedAssets([uploadedImageUrl]);
         } catch (cleanupError, stackTrace) {
-          debugPrint('FIGHUB PRINT PRODUCT UPLOAD ROLLBACK ERROR: $cleanupError');
+          debugPrint('T_SHIRT_ART PRINT PRODUCT UPLOAD ROLLBACK ERROR: $cleanupError');
           debugPrintStack(stackTrace: stackTrace);
         }
       }
@@ -945,7 +945,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
           try {
             await cloudinary.deleteUnattachedAssets([imageUrl]);
           } catch (cleanupError, stackTrace) {
-            debugPrint('FIGHUB BULK CATALOG UPLOAD ROLLBACK ERROR: $cleanupError');
+            debugPrint('T_SHIRT_ART BULK CATALOG UPLOAD ROLLBACK ERROR: $cleanupError');
             debugPrintStack(stackTrace: stackTrace);
           }
           rethrow;
@@ -1110,7 +1110,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
           DropdownButtonFormField<String>(value: category, decoration: const InputDecoration(labelText: 'عايز التصميم على إيه؟'), items: printCategories.map((c) => DropdownMenuItem(value: c['name'] as String, child: Text(c['name'] as String))).toList(), onChanged: (v) => refresh(() => category = v ?? category)),
           TextField(controller: notes, maxLines: 3, decoration: const InputDecoration(labelText: 'تفاصيل أو ملاحظات عن التصميم')),
           const SizedBox(height: 10),
-          OutlinedButton.icon(onPressed: () async { final file = await FigHubImagePicker.pickAndCrop(context, imageQuality: 85, maxWidth: 2500, maxHeight: 2500); if (file != null) refresh(() => image = file); }, icon: const Icon(Icons.upload_file), label: Text(image == null ? 'إضافة صورة مرجعية (اختياري)' : 'تم اختيار الصورة')),
+          OutlinedButton.icon(onPressed: () async { final file = await TShirtArtImagePicker.pickAndCrop(context, imageQuality: 85, maxWidth: 2500, maxHeight: 2500); if (file != null) refresh(() => image = file); }, icon: const Icon(Icons.upload_file), label: Text(image == null ? 'إضافة صورة مرجعية (اختياري)' : 'تم اختيار الصورة')),
         ])),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
@@ -1191,7 +1191,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
         try {
           await CloudinaryService().deleteUnattachedAssets([uploadedImageUrl]);
         } catch (cleanupError, stackTrace) {
-          debugPrint('FIGHUB DESIGN REQUEST UPLOAD ROLLBACK ERROR: $cleanupError');
+          debugPrint('T_SHIRT_ART DESIGN REQUEST UPLOAD ROLLBACK ERROR: $cleanupError');
           debugPrintStack(stackTrace: stackTrace);
         }
       }
@@ -1379,7 +1379,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
           chatId: chatId,
         );
       } catch (notificationError, notificationStackTrace) {
-        debugPrint('FIGHUB PRINT ORDER NOTIFICATION ERROR: $notificationError');
+        debugPrint('T_SHIRT_ART PRINT ORDER NOTIFICATION ERROR: $notificationError');
         debugPrintStack(stackTrace: notificationStackTrace);
       }
 
@@ -1401,7 +1401,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
         );
       }
     } catch (error, stackTrace) {
-      debugPrint('FIGHUB PRINT ORDER TRANSACTION ERROR: $error');
+      debugPrint('T_SHIRT_ART PRINT ORDER TRANSACTION ERROR: $error');
       debugPrintStack(stackTrace: stackTrace);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
