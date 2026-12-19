@@ -7,6 +7,7 @@ on:
       - 'fighub/backend/worker.js'
       - 'fighub/backend/package.json'
       - 'fighub/firebase.json'
+      - 'fighub/firebase.tshirt-art.json'
       - 'fighub/firestore.rules'
       - '.github/workflows/t-shirt-art-checks.yml'
   workflow_dispatch:
