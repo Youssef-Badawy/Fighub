@@ -134,7 +134,7 @@ async function readFirestoreDocument(path, idToken, databaseId = '(default)') {
 }
 
 
-async function handleCloudinaryUploadSignature(body, payload, env) {
+async function handleCloudinaryUploadSignature(body, payload, idToken, env) {
   const appId = body.appId ?? 'fighub';
   if (!['fighub', 't_shirt_art'].includes(appId)) {
     return new Response(JSON.stringify({ error: 'Unsupported app scope' }), {
@@ -142,6 +142,33 @@ async function handleCloudinaryUploadSignature(body, payload, env) {
       headers: { 'Content-Type': 'application/json' },
     });
   }
+  const purpose = body.purpose ?? 'standard';
+  if (!['standard', 'catalog'].includes(purpose)) {
+    return new Response(JSON.stringify({ error: 'Unsupported upload purpose' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  if (purpose === 'catalog') {
+    if (appId !== 't_shirt_art') {
+      return new Response(JSON.stringify({ error: 'Catalog uploads are not available for this app scope' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    const userDocument = await readFirestoreDocument(
+      `users/${encodeURIComponent(payload.sub)}`,
+      idToken,
+      'tshirt-art',
+    );
+    if (readStringField(userDocument?.fields, 'role') !== 'admin') {
+      return new Response(JSON.stringify({ error: 'Administrator role required for catalog uploads' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+  }
+
   const resourceType = body.resourceType;
   if (!['image', 'video'].includes(resourceType)) {
     return new Response(JSON.stringify({ error: 'Unsupported upload resource type' }), {
@@ -166,7 +193,9 @@ async function handleCloudinaryUploadSignature(body, payload, env) {
 
   // Keep the upload folder server-controlled. The client receives only a
   // short-lived signature and never receives the Cloudinary API secret.
-  const folder = appId === 't_shirt_art' ? 't_shirt_art' : 'fighub';
+  const folder = appId === 't_shirt_art'
+    ? (purpose === 'catalog' ? 't_shirt_art/catalog' : 't_shirt_art/uploads')
+    : 'fighub';
   const timestamp = Math.floor(Date.now() / 1000).toString();
   const signatureText = `folder=${folder}&timestamp=${timestamp}${env.CLOUDINARY_API_SECRET}`;
   const digest = await crypto.subtle.digest(
@@ -357,7 +386,7 @@ export default {
       const body = await request.json();
 
       if (body.action === 'signCloudinaryUpload') {
-        return await handleCloudinaryUploadSignature(body, payload, env);
+        return await handleCloudinaryUploadSignature(body, payload, idToken, env);
       }
 
       if (body.action === 'deleteCloudinaryAssets') {
