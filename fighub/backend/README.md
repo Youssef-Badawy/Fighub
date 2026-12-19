@@ -1,14 +1,12 @@
-# FigHub Push and Media Cleanup Backend
+# Company Shared Push and Media Worker
 
-This Cloudflare Worker sends authenticated OneSignal push notifications and
-performs authenticated Cloudinary cleanup for seller-owned products and offers.
+The company uses one Cloudflare Worker and one Cloudinary cloud for FigHub and
+T-Shirt Art. Firebase Authentication is shared, while each app's business
+records live in its own Firestore database.
 
-Never store OneSignal REST API keys, Cloudinary API secrets, or other secrets
-in Flutter code, Firestore documents, Git, or this repository.
+## Worker secrets
 
-## Required Cloudflare secrets
-
-Set these once in the FigHub Worker environment:
+Existing FigHub secrets remain unchanged:
 
 ```bash
 npx wrangler secret put ONESIGNAL_REST_API_KEY
@@ -16,23 +14,49 @@ npx wrangler secret put CLOUDINARY_API_KEY
 npx wrangler secret put CLOUDINARY_API_SECRET
 ```
 
-Then deploy the tracked Worker entry point from the `fighub` directory (do not deploy a separate or stale `worker.js` file):
+After creating the T-Shirt Art app inside the same OneSignal organization,
+add its app-specific credentials to the same Worker:
+
+```bash
+npx wrangler secret put ONESIGNAL_TSHIRT_ART_APP_ID
+npx wrangler secret put ONESIGNAL_TSHIRT_ART_REST_API_KEY
+```
+
+OneSignal App IDs and REST API keys are app-specific, even when both apps
+belong to the same OneSignal organization. Do not reuse the FigHub App ID or
+REST API key for T-Shirt Art.
+
+## App routing and isolation
+
+- Requests without `appId` retain the existing FigHub behavior.
+- T-Shirt Art sends `appId: "t_shirt_art"`.
+- FigHub data is read from Firestore database `(default)`.
+- T-Shirt Art data is read from Firestore database `tshirt-art`.
+- Signed Cloudinary uploads are restricted to `fighub/` or `t_shirt_art/`
+  according to the app scope.
+- Cloudinary deletion checks the product/offer owner in the selected Firestore
+  database and rejects public IDs outside that app's folder.
+- Push delivery verifies chat membership and message ownership in the selected
+  Firestore database before selecting that app's OneSignal credentials.
+
+The Worker validates Firebase ID tokens. Never put OneSignal REST keys or
+Cloudinary API secrets in Flutter code, Firestore documents, Git, or the app.
+
+## Syntax check and deployment
+
+Run from `fighub/backend`:
+
+```bash
+npm test
+```
+
+Deploy only after validating both apps and confirming the required T-Shirt Art
+OneSignal secrets exist:
 
 ```bash
 npx wrangler deploy backend/worker.js --name fighub --compatibility-date 2026-11-12
 ```
 
-The Flutter app requests signed Cloudinary uploads from this same Worker using
-the `signCloudinaryUpload` action. Both `image` and `video` resource types
-are supported; Cloudinary audio uploads use the `video` resource type.
-The Worker requires both `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`
-to be configured as Worker secrets before signed uploads can succeed.
-
-The Cloudinary deletion endpoint requires a valid Firebase ID token and checks
-the authenticated seller against the Firestore product or offer before deleting
-only image/video assets listed on that record. Chat message attachments are not
-sent to this endpoint and are never deleted by product or offer cleanup.
-
-The Flutter app calls this endpoint before deleting the corresponding Firestore
-product or offer. If Cloudinary credentials are missing or cleanup fails, the
-Firestore record is retained (or an offer remains hidden for a safe retry).
+Do not deploy a stale or separate Worker entry point. The current production
+Worker is shared by both apps, so test FigHub's existing push and media flows
+as well as T-Shirt Art's namespaced flows before deployment.
