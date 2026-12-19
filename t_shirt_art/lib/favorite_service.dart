@@ -10,8 +10,7 @@ class FavoriteService {
 
   CollectionReference<Map<String, dynamic>>
       _favoritesCollection(String userId) {
-    return _firestore
-        .collection('users')
+    return CompanyFirebase.collection('users')
         .doc(userId)
         .collection('favorites');
   }
