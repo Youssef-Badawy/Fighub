@@ -1,3 +1,4 @@
+import 'company_firebase.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -6,7 +7,7 @@ import 'notification_service.dart';
 
 class FollowService {
   final FirebaseFirestore _firestore =
-      FirebaseFirestore.instance;
+      CompanyFirebase.firestore;
 
   final FirebaseAuth _auth =
       FirebaseAuth.instance;
