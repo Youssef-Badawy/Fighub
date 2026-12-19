@@ -1,0 +1,1 @@
+The supplied T-Shirt Art logo will be added here as the app's launcher and in-app brand asset before the first device build.

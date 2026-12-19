@@ -1,0 +1,42 @@
+name: T-Shirt Art Flutter checks
+
+on:
+  push:
+    branches: [feat/t-shirt-art-standalone]
+    paths:
+      - 't_shirt_art/**'
+      - '.github/workflows/t-shirt-art-checks.yml'
+  pull_request:
+    paths:
+      - 't_shirt_art/**'
+      - '.github/workflows/t-shirt-art-checks.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: t-shirt-art-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: t_shirt_art
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: python3 scripts/extract_logo.py
+      - run: dart run flutter_launcher_icons
+      - run: dart format lib
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t-shirt-art-debug-apk
+          path: t_shirt_art/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 7

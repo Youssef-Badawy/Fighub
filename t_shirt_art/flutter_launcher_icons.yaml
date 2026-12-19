@@ -1,0 +1,6 @@
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/tshirt_art_logo.jpg"
+  adaptive_icon_background: "#E9B94D"
+  adaptive_icon_foreground: "assets/tshirt_art_logo.jpg"
