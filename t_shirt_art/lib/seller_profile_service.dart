@@ -53,8 +53,6 @@ class SellerProfile {
 }
 
 class SellerProfileService {
-  final FirebaseFirestore _firestore =
-      CompanyFirebase.firestore;
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
