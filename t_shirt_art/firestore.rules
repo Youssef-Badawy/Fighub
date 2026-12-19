@@ -734,16 +734,31 @@ service cloud.firestore {
                     )
                     && get(
                       /databases/$(database)/documents/users/$(request.auth.uid)
-                    ).data.role == 'admin'
+                    ).data.get('role', 'user') != 'admin'
                     && request.resource.data.customerId == request.auth.uid
                     && request.resource.data.companyId is string
                     && exists(
                       /databases/$(database)/documents/print_businesses/$(request.resource.data.companyId)
                     )
+                    && get(
+                      /databases/$(database)/documents/print_businesses/$(request.resource.data.companyId)
+                    ).data.get('officialCatalog', false) == true
+                    && get(
+                      /databases/$(database)/documents/print_businesses/$(request.resource.data.companyId)
+                    ).data.ownerId == request.resource.data.companyId
+                    && exists(
+                      /databases/$(database)/documents/users/$(request.resource.data.companyId)
+                    )
+                    && get(
+                      /databases/$(database)/documents/users/$(request.resource.data.companyId)
+                    ).data.role == 'admin'
                     && request.resource.data.status == 'new'
                     && request.resource.data.category is string
+                    && request.resource.data.notes is string
                     && request.resource.data.imageUrl is string
-                    && request.resource.data.imageUrl.size() > 0;
+                    && request.resource.data.companyName is string
+                    && request.resource.data.customerName is string
+                    && request.resource.data.createdAt == request.time;
       allow read: if request.auth != null
                   && (
                     resource.data.customerId == request.auth.uid
