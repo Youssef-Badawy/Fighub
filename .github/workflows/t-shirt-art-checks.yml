@@ -52,10 +52,6 @@ jobs:
           gradle.beforeSettings { settings ->
               settings.pluginManagement.repositories.mavenCentral()
           }
-          gradle.beforeProject { project ->
-              project.buildscript.repositories.mavenCentral()
-              project.repositories.mavenCentral()
-          }
           EOF
       - name: Build Android debug APK with dependency retry
         shell: bash
