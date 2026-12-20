@@ -1586,42 +1586,31 @@ service cloud.firestore {
 
     match /tshirt_art_print_businesses/{businessId} {
       allow read: if request.auth != null;
+      // Exactly one seller exists in T-Shirt Art: the admin account.
       allow create: if request.auth != null
                     && request.auth.uid == businessId
                     && request.resource.data.ownerId == request.auth.uid
-                    && (
-                      request.resource.data.get('officialCatalog', false) != true
-                      || (
-                        exists(
-                          /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
-                        )
-                        && get(
-                          /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
-                        ).data.role == 'admin'
-                      )
-                    );
+                    && exists(
+                      /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
+                    )
+                    && get(
+                      /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
+                    ).data.role == 'admin';
       allow update: if request.auth != null
                     && request.auth.uid == businessId
                     && request.resource.data.ownerId == request.auth.uid
+                    && exists(
+                      /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
+                    )
+                    && get(
+                      /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
+                    ).data.role == 'admin'
                     && request.resource.data.diff(resource.data)
                        .affectedKeys()
                        .hasOnly([
                          'ownerId', 'name', 'phone', 'description', 'active',
                          'officialCatalog', 'updatedAt'
-                       ])
-                    && (
-                      !request.resource.data.diff(resource.data)
-                        .affectedKeys().hasAny(['officialCatalog'])
-                      || (
-                        request.resource.data.officialCatalog == true
-                        && exists(
-                          /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
-                        )
-                        && get(
-                          /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
-                        ).data.role == 'admin'
-                      )
-                    );
+                       ]);
       allow delete: if false;
     }
 
@@ -1630,38 +1619,30 @@ service cloud.firestore {
       allow create: if request.auth != null
                     && request.resource.data.sellerId == request.auth.uid
                     && exists(
+                      /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
+                    )
+                    && get(
+                      /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
+                    ).data.role == 'admin'
+                    && exists(
                       /databases/$(database)/documents/tshirt_art_print_businesses/$(request.auth.uid)
                     )
+                    && request.resource.data.get('catalogManaged', false) == true
+                    && request.resource.data.catalogOwnerId == request.auth.uid;
+      allow update: if request.auth != null
                     && (
-                      request.resource.data.get('catalogManaged', false) != true
-                      || (
-                        request.resource.data.catalogOwnerId == request.auth.uid
+                      (
+                        resource.data.sellerId == request.auth.uid
+                        && resource.data.get('catalogManaged', false) == true
+                        && resource.data.catalogOwnerId == request.auth.uid
+                        && request.resource.data.catalogOwnerId == resource.data.catalogOwnerId
+                        && request.resource.data.get('catalogManaged', false) == true
                         && exists(
                           /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                         )
                         && get(
                           /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                         ).data.role == 'admin'
-                      )
-                    );
-      allow update: if request.auth != null
-                    && (
-                      (
-                        resource.data.sellerId == request.auth.uid
-                        && (
-                          resource.data.get('catalogManaged', false) != true
-                          || (
-                            resource.data.catalogOwnerId == request.auth.uid
-                            && request.resource.data.catalogOwnerId == resource.data.catalogOwnerId
-                            && request.resource.data.get('catalogManaged', false) == true
-                            && exists(
-                              /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
-                            )
-                            && get(
-                              /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
-                            ).data.role == 'admin'
-                          )
-                        )
                         && request.resource.data.sellerId == resource.data.sellerId
                         && request.resource.data.diff(resource.data)
                            .affectedKeys()
