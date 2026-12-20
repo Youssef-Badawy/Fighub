@@ -786,19 +786,32 @@ service cloud.firestore {
       allow list: if request.auth != null
                   && request.auth.uid in resource.data.participants;
 
+      // A T-Shirt Art conversation is always buyer <-> official admin.
+      // Customers cannot create conversations with other customer accounts.
       allow create: if request.auth != null
                     && request.resource.data.buyerId is string
                     && request.resource.data.sellerId is string
+                    && request.resource.data.buyerId == request.auth.uid
                     && request.resource.data.buyerId
                        != request.resource.data.sellerId
                     && request.resource.data.participants is list
                     && request.resource.data.participants.size() == 2
-                    && request.auth.uid
-                       in request.resource.data.participants
                     && request.resource.data.participants.hasAll([
                       request.resource.data.buyerId,
                       request.resource.data.sellerId
-                    ]);
+                    ])
+                    && exists(
+                      /databases/$(database)/documents/tshirt_art_users/$(request.resource.data.buyerId)
+                    )
+                    && get(
+                      /databases/$(database)/documents/tshirt_art_users/$(request.resource.data.buyerId)
+                    ).data.get('role', 'user') != 'admin'
+                    && exists(
+                      /databases/$(database)/documents/tshirt_art_users/$(request.resource.data.sellerId)
+                    )
+                    && get(
+                      /databases/$(database)/documents/tshirt_art_users/$(request.resource.data.sellerId)
+                    ).data.role == 'admin';
 
       allow update: if request.auth != null
                     && request.auth.uid in resource.data.participants
