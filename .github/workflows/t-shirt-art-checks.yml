@@ -44,6 +44,19 @@ jobs:
       - run: dart format lib
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - name: Ensure Maven Central is available to included Gradle builds
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/ensure-maven-central.gradle" <<'EOF'
+          gradle.beforeSettings { settings ->
+              settings.pluginManagement.repositories.mavenCentral()
+          }
+          gradle.beforeProject { project ->
+              project.buildscript.repositories.mavenCentral()
+              project.repositories.mavenCentral()
+          }
+          EOF
       - name: Build Android debug APK with dependency retry
         shell: bash
         run: |
