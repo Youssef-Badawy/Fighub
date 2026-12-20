@@ -243,6 +243,29 @@ class _TShirtArtAppState extends State<TShirtArtApp> {
     if (mounted) setState(() {});
   }
 
+  /// Resolve the current Firebase session from the auth stream before
+  /// choosing the account destination. This avoids routing a registered
+  /// user back to sign-in while Firebase is restoring its persisted session.
+  Future<void> _openAccount(BuildContext context) async {
+    final user = await FirebaseAuth.instance.authStateChanges().first;
+    if (!mounted || !context.mounted) return;
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) {
+          if (user != null && !user.isAnonymous) {
+            return AccountPage(authManager: widget.authManager!);
+          }
+          return AuthPage(
+            authManager: widget.authManager!,
+            onAuthenticated: () => Navigator.pop(context),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     const royalBlue = Color(0xFF5146E5);
@@ -336,25 +359,7 @@ class _TShirtArtAppState extends State<TShirtArtApp> {
       home: widget.firebaseReady
           ? Builder(
               builder: (context) => PrintMarketplacePage(
-                onOpenAccount: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) {
-                      final user = FirebaseAuth.instance.currentUser;
-                      final hasRegisteredSession =
-                          user != null && !user.isAnonymous;
-                      if (hasRegisteredSession) {
-                        return AccountPage(
-                          authManager: widget.authManager!,
-                        );
-                      }
-                      return AuthPage(
-                        authManager: widget.authManager!,
-                        onAuthenticated: () => Navigator.pop(context),
-                      );
-                    },
-                  ),
-                ),
+                onOpenAccount: () => _openAccount(context),
                 onOpenSettings: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -362,25 +367,7 @@ class _TShirtArtAppState extends State<TShirtArtApp> {
                       settings: widget.settings,
                       onOpenAccount: () {
                         Navigator.pop(context);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) {
-                              final user = FirebaseAuth.instance.currentUser;
-                              final hasRegisteredSession =
-                                  user != null && !user.isAnonymous;
-                              if (hasRegisteredSession) {
-                                return AccountPage(
-                                  authManager: widget.authManager!,
-                                );
-                              }
-                              return AuthPage(
-                                authManager: widget.authManager!,
-                                onAuthenticated: () => Navigator.pop(context),
-                              );
-                            },
-                          ),
-                        );
+                        unawaited(_openAccount(context));
                       },
                     ),
                   ),
