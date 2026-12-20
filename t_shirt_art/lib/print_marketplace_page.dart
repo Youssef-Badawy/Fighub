@@ -120,136 +120,6 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
       ));
   }
 
-  late final Stream<QuerySnapshot<Map<String, dynamic>>> _activeBusinessesStream =
-      CompanyFirebase.collection('print_businesses')
-          .where('active', isEqualTo: true)
-          .snapshots();
-
-  final Map<String, Stream<QuerySnapshot<Map<String, dynamic>>>> _productStreams = {};
-
-  Stream<QuerySnapshot<Map<String, dynamic>>> _productsStreamFor(String category) {
-    return _productStreams.putIfAbsent(
-      category,
-      () => CompanyFirebase.collection('print_products')
-          .where('category', isEqualTo: category)
-          .where('active', isEqualTo: true)
-          .snapshots(),
-    );
-  }
-
-  Future<void> _createBusiness() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null || user.isAnonymous) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('سجّل الدخول بحسابك أولًا لتفعيل حساب شركة أو محل')),
-      );
-      return;
-    }
-
-    final name = TextEditingController();
-    final phone = TextEditingController();
-    final description = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
-    try {
-      final result = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('تفعيل حساب شركة / محل'),
-          content: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                TextFormField(
-                  controller: name,
-                  decoration: const InputDecoration(labelText: 'اسم الشركة أو المحل'),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'اكتب اسم الشركة'
-                      : null,
-                ),
-                TextFormField(
-                  controller: phone,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'رقم التواصل'),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'اكتب رقم التواصل'
-                      : null,
-                ),
-                TextFormField(
-                  controller: description,
-                  maxLines: 3,
-                  decoration: const InputDecoration(labelText: 'نبذة عن الشركة'),
-                ),
-              ]),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (formKey.currentState!.validate()) {
-                  Navigator.pop(dialogContext, true);
-                }
-              },
-              child: const Text('حفظ'),
-            ),
-          ],
-        ),
-      );
-
-      if (result != true || !mounted) return;
-
-      final reference = CompanyFirebase.collection('print_businesses').doc(user.uid);
-      final existing = await reference.get();
-      final businessData = <String, dynamic>{
-        'name': name.text.trim(),
-        'phone': phone.text.trim(),
-        'description': description.text.trim(),
-        'active': true,
-        'updatedAt': FieldValue.serverTimestamp(),
-      };
-
-      if (existing.exists) {
-        // Repair legacy records that were created without a matching ownerId.
-        // The document ID is the authenticated user's UID.
-        await reference.update({
-          ...businessData,
-          'ownerId': user.uid,
-        });
-      } else {
-        await reference.set({
-          ...businessData,
-          'ownerId': user.uid,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-      }
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم تفعيل حساب الشركة بنجاح')),
-        );
-      }
-    } catch (error) {
-      debugPrint('PRINT BUSINESS REGISTRATION ERROR: $error');
-      if (mounted) {
-        final details = error.toString();
-        final message = details.contains('permission-denied')
-            ? 'تعذر التسجيل بسبب صلاحيات قاعدة البيانات. يلزم نشر قواعد Firestore الخاصة بـ T-Shirt Art.'
-            : 'تعذر تفعيل حساب الشركة: $details';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message)),
-        );
-      }
-    } finally {
-      name.dispose();
-      phone.dispose();
-      description.dispose();
-    }
-  }
-
   Future<void> _openAdminCatalog() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || user.isAnonymous) return;
@@ -373,24 +243,6 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
             icon: const Icon(Icons.auto_awesome),
             onPressed: _openOfficialCatalog,
           ),
-          if (user != null && !user.isAnonymous)
-            StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-              stream: CompanyFirebase.collection('print_businesses').doc(user.uid).snapshots(),
-              builder: (context, snapshot) {
-                final isBusiness = snapshot.data?.exists == true;
-                return IconButton(
-                  tooltip: isBusiness ? 'لوحة شركتي' : 'تفعيل حساب شركة',
-                  icon: Icon(isBusiness ? Icons.store : Icons.add_business),
-                  onPressed: () async {
-                    if (isBusiness) {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => PrintBusinessPage(businessId: user.uid)));
-                    } else {
-                      await _createBusiness();
-                    }
-                  },
-                );
-              },
-            ),
           StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
             stream: user == null || user.isAnonymous
                 ? const Stream<DocumentSnapshot<Map<String, dynamic>>>.empty()
@@ -627,78 +479,31 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
   Widget _buildBusinesses() {
     final category = _selectedCategory!;
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: _productsStreamFor(category),
-      builder: (context, productsSnapshot) {
-        if (productsSnapshot.hasError) return const Center(child: Text('تعذر تحميل المنتجات'));
-        if (!productsSnapshot.hasData) return const Center(child: CircularProgressIndicator());
-        final sellerIds = productsSnapshot.data!.docs
-            .map((d) => d.data()['sellerId'] as String? ?? '')
-            .where((id) => id.isNotEmpty)
-            .toSet();
-        if (sellerIds.isEmpty) {
-          return const Center(child: Text('لا توجد منتجات في هذا القسم حاليًا'));
+      // T-Shirt Art has one official seller account. Never discover or list
+      // third-party businesses here.
+      stream: CompanyFirebase.collection('print_businesses')
+          .where('officialCatalog', isEqualTo: true)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Center(child: Text('تعذر تحميل كتالوج T-Shirt Art'));
         }
-
-        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: _activeBusinessesStream,
-          builder: (context, businessesSnapshot) {
-            if (businessesSnapshot.hasError) {
-              return const Center(child: Text('تعذر تحميل الشركات'));
-            }
-            if (!businessesSnapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final businesses = businessesSnapshot.data!.docs
-                .where((business) => sellerIds.contains(business.id))
-                .toList();
-            if (businesses.isEmpty) {
-              return const Center(child: Text('لا توجد شركات في هذا القسم حاليًا'));
-            }
-
-            return ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: businesses.length,
-              itemBuilder: (context, index) {
-                final business = businesses[index];
-                final data = business.data();
-                final description = data['description']?.toString() ?? '';
-                final count = productsSnapshot.data!.docs
-                    .where((product) => product.data()['sellerId'] == business.id)
-                    .length;
-                return Card(
-                  clipBehavior: Clip.antiAlias,
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    leading: CircleAvatar(
-                      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                      child: Icon(
-                        Icons.storefront_rounded,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    ),
-                    title: Text(
-                      data['name']?.toString() ?? 'شركة',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                    subtitle: Text(
-                      '$description\n$count منتج في قسم $category',
-                    ),
-                    isThreeLine: true,
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => PrintBusinessPage(
-                          businessId: business.id,
-                          initialCategory: category,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            );
-          },
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final officialCatalogs = snapshot.data!.docs
+            .where((doc) => doc.data()['active'] == true)
+            .toList();
+        if (officialCatalogs.isEmpty) {
+          return const Center(
+            child: Text('كتالوج T-Shirt Art الرسمي قيد التجهيز حاليًا'),
+          );
+        }
+        final catalog = officialCatalogs.first;
+        return PrintBusinessPage(
+          businessId: catalog.id,
+          initialCategory: category,
+          isAdminCatalog: true,
         );
       },
     );
