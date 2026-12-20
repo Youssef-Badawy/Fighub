@@ -12,6 +12,7 @@ import 'auth_page.dart';
 import 'brand_logo.dart';
 import 'chat_list_page.dart';
 import 'firebase_options.dart';
+import 'one_signal_service.dart';
 import 'print_marketplace_page.dart';
 import 'settings_page.dart';
 
@@ -20,8 +21,8 @@ Future<void> main() async {
   runApp(const TShirtArtBootstrap());
 }
 
-/// Shows the branded first frame immediately, then initializes local settings
-/// and Firebase without leaving the user on a blank native window.
+/// Shows the branded first frame immediately, then initializes local settings,
+/// OneSignal and Firebase without leaving the user on a blank native window.
 class TShirtArtBootstrap extends StatefulWidget {
   const TShirtArtBootstrap({super.key});
 
@@ -43,6 +44,16 @@ class _TShirtArtBootstrapState extends State<TShirtArtBootstrap> {
   }
 
   Future<void> _initialize() async {
+    // Register this installation with OneSignal even for guest users.
+    // Firebase-authenticated users are linked later by AuthManager.login/load.
+    unawaited(
+      OneSignalService()
+          .initialize(requestPermission: true)
+          .catchError((Object error, StackTrace stackTrace) {
+        debugPrint('T-Shirt Art OneSignal initialization failed: $error');
+      }),
+    );
+
     final settingsFuture = _settings
         .loadSettings()
         .timeout(const Duration(seconds: 3))
