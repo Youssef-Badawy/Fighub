@@ -51,6 +51,7 @@ jobs:
           cat > "$HOME/.gradle/init.d/ensure-maven-central.gradle" <<'EOF'
           gradle.beforeSettings { settings ->
               settings.pluginManagement.repositories.mavenCentral()
+              settings.pluginManagement.repositories.gradlePluginPortal()
           }
           EOF
       - name: Build Android debug APK with dependency retry
