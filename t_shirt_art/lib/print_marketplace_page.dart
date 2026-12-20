@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'tshirt_art_image_picker.dart';
@@ -49,6 +50,7 @@ const printCategories = <Map<String, String>>[
   {'name': 'نوت بوك'},
   {'name': 'اقلام'},
   {'name': 'محفظة'},
+  {'name': 'كوسبلاي'},
 ];
 
 const _printCategoryIcons = <String, IconData>{
@@ -71,6 +73,7 @@ const _printCategoryIcons = <String, IconData>{
   'نوت بوك': Icons.book,
   'اقلام': Icons.edit,
   'محفظة': Icons.account_balance_wallet,
+  'كوسبلاي': Icons.theater_comedy,
 };
 
 class PrintMarketplacePage extends StatelessWidget {
@@ -95,6 +98,27 @@ class _PrintMarketplaceHome extends StatefulWidget {
 
 class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
   String? _selectedCategory;
+  DateTime? _lastBackAttempt;
+
+  void _handleBackGesture() {
+    if (_selectedCategory != null) {
+      setState(() => _selectedCategory = null);
+      return;
+    }
+    final now = DateTime.now();
+    final last = _lastBackAttempt;
+    if (last != null && now.difference(last) <= const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+    _lastBackAttempt = now;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(
+        content: Text('اضغط رجوع مرة تانية للخروج من التطبيق'),
+        duration: Duration(seconds: 2),
+      ));
+  }
 
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _activeBusinessesStream =
       CompanyFirebase.collection('print_businesses')
@@ -321,7 +345,12 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _handleBackGesture();
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Row(
           mainAxisSize: MainAxisSize.min,
@@ -380,6 +409,7 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
         ],
       ),
       body: _selectedCategory == null ? _buildCategories() : _buildBusinesses(),
+      ),
     );
   }
 
