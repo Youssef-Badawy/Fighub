@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'app_localizations.dart';
 import 'app_settings.dart';
 import 'auth_manager.dart';
+import 'account_page.dart';
 import 'auth_page.dart';
 import 'brand_logo.dart';
 import 'chat_list_page.dart';
@@ -338,10 +339,20 @@ class _TShirtArtAppState extends State<TShirtArtApp> {
                 onOpenAccount: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => AuthPage(
-                      authManager: widget.authManager!,
-                      onAuthenticated: () => Navigator.pop(context),
-                    ),
+                    builder: (_) {
+                      final user = FirebaseAuth.instance.currentUser;
+                      final hasRegisteredSession =
+                          user != null && !user.isAnonymous;
+                      if (hasRegisteredSession) {
+                        return AccountPage(
+                          authManager: widget.authManager!,
+                        );
+                      }
+                      return AuthPage(
+                        authManager: widget.authManager!,
+                        onAuthenticated: () => Navigator.pop(context),
+                      );
+                    },
                   ),
                 ),
                 onOpenSettings: () => Navigator.push(
@@ -354,10 +365,20 @@ class _TShirtArtAppState extends State<TShirtArtApp> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => AuthPage(
-                              authManager: widget.authManager!,
-                              onAuthenticated: () => Navigator.pop(context),
-                            ),
+                            builder: (_) {
+                              final user = FirebaseAuth.instance.currentUser;
+                              final hasRegisteredSession =
+                                  user != null && !user.isAnonymous;
+                              if (hasRegisteredSession) {
+                                return AccountPage(
+                                  authManager: widget.authManager!,
+                                );
+                              }
+                              return AuthPage(
+                                authManager: widget.authManager!,
+                                onAuthenticated: () => Navigator.pop(context),
+                              );
+                            },
                           ),
                         );
                       },
