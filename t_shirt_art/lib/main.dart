@@ -163,14 +163,8 @@ class _TShirtArtSplash extends StatelessWidget {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(24),
-                  child: Image.memory(
-                    TShirtArtLogo.bytes,
+                  child: TShirtArtLogo.image(
                     fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Icon(
-                      Icons.palette_rounded,
-                      color: Colors.white,
-                      size: 62,
-                    ),
                   ),
                 ),
               ),
