@@ -1353,8 +1353,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
               builder: (context) {
                 final currentUser = FirebaseAuth.instance.currentUser;
                 // Only registered non-admin customers can request a design.
-                if (!widget.isAdminCatalog ||
-                    currentUser == null ||
+                if (currentUser == null ||
                     currentUser.isAnonymous ||
                     currentUser.uid == widget.businessId) {
                   return const SizedBox.shrink();
