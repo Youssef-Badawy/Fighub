@@ -1245,19 +1245,17 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
         });
       });
 
-      // The order and chat are already committed. Notification delivery is
-      // best-effort and must never make a successful purchase look failed.
+      // The order and chat are already committed. Add a real chat message
+      // so the store sees exactly what the buyer requested. This is best-effort:
+      // a message/notification outage must never roll back a successful order.
       try {
-        await NotificationService().addNotification(
-          userId: widget.businessId,
-          title: 'طلب طباعة جديد',
-          message: 'تم حجز $reservedProductName من كتالوج الطباعة.',
-          productId: orderRef.id,
+        await ChatService().sendMessage(
           chatId: chatId,
+          text: 'طلبت قطعة: $reservedProductName. من فضلك أكدلي الطلب، وعايز أختار الهدية المجانية مع أول طلب 🎁',
         );
-      } catch (notificationError, notificationStackTrace) {
-        debugPrint('T_SHIRT_ART PRINT ORDER NOTIFICATION ERROR: $notificationError');
-        debugPrintStack(stackTrace: notificationStackTrace);
+      } catch (messageError, messageStackTrace) {
+        debugPrint('T_SHIRT_ART PRINT ORDER CHAT MESSAGE ERROR: $messageError');
+        debugPrintStack(stackTrace: messageStackTrace);
       }
 
       if (mounted) {
