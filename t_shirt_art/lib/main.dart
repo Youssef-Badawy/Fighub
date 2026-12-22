@@ -226,6 +226,11 @@ class _TShirtArtAppState extends State<TShirtArtApp> {
     super.initState();
     widget.settings.addListener(_refresh);
     widget.authManager?.addListener(_refresh);
+    // Also cover returning customers whose authenticated session is restored
+    // automatically when the app starts, not only users who sign in manually.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_showFirstOrderGiftOffer());
+    });
   }
 
   @override
