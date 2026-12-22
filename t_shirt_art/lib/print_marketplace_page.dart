@@ -296,7 +296,7 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Image.memory(TShirtArtLogo.bytes, height: 42, width: 42, fit: BoxFit.contain),
+            TShirtArtLogo.image(height: 42, width: 42, fit: BoxFit.contain),
             const SizedBox(width: 8),
             const Text('T-Shirt Art', style: TextStyle(fontWeight: FontWeight.bold)),
           ],
