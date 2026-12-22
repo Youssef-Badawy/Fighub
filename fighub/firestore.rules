@@ -1778,7 +1778,23 @@ service cloud.firestore {
                     && request.resource.data.participants.hasAll([
                       request.resource.data.buyerId,
                       request.resource.data.sellerId
-                    ]);
+                    ])
+                    // T-Shirt Art conversations are always buyer-to-official-store.
+                    // Only the buyer may create the thread; the store must be admin.
+                    && request.auth.uid == request.resource.data.buyerId
+                    && request.resource.data.chatType == 'printing'
+                    && exists(
+                      /databases/$(database)/documents/tshirt_art_users/$(request.resource.data.buyerId)
+                    )
+                    && get(
+                      /databases/$(database)/documents/tshirt_art_users/$(request.resource.data.buyerId)
+                    ).data.role != 'admin'
+                    && exists(
+                      /databases/$(database)/documents/tshirt_art_users/$(request.resource.data.sellerId)
+                    )
+                    && get(
+                      /databases/$(database)/documents/tshirt_art_users/$(request.resource.data.sellerId)
+                    ).data.role == 'admin';
 
       allow update: if request.auth != null
                     && request.auth.uid in resource.data.participants
