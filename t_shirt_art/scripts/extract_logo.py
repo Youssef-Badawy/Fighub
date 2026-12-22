@@ -20,11 +20,9 @@ with Image.open(BytesIO(raw)) as original:
     # Preserve the supplied artwork and upscale it with high-quality resampling.
     # The app, splash screen, and adaptive launcher all consume this same asset.
     image = original.convert("RGB")
-    image.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
-    canvas = Image.new("RGB", (1024, 1024), (255, 255, 255))
-    x = (1024 - image.width) // 2
-    y = (1024 - image.height) // 2
-    canvas.paste(image, (x, y))
+    # The supplied mark is square; resize the entire original artwork to the
+    # full output canvas rather than thumbnailing it inside a large blank area.
+    canvas = image.resize((1024, 1024), Image.Resampling.LANCZOS)
     canvas = canvas.filter(ImageFilter.UnsharpMask(radius=1.2, percent=115, threshold=3))
     canvas = ImageEnhance.Contrast(canvas).enhance(1.04)
 
