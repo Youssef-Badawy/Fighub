@@ -145,6 +145,7 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
         // Mark legacy official-catalog documents so customers can discover
         // them without reading the owner's private users/{uid} document.
         await businessRef.update({
+          'ownerId': user.uid,
           'officialCatalog': true,
           'updatedAt': FieldValue.serverTimestamp(),
         });
