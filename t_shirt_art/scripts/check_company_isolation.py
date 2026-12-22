@@ -35,6 +35,25 @@ if "officialCatalog" not in tshirt_rules or ".data.get('role', 'user') != 'admin
 if "request.resource.data.imageUrl.size() > 0" in tshirt_rules:
     violations.append("Design request reference images must remain optional")
 
+# New printing conversations may only be opened by a registered buyer and
+# must target the single official admin store account.
+chat_rules = tshirt_rules.split("match /tshirt_art_chats/{chatId}", 1)[-1].split("match /", 1)[0]
+chat_rules_compact = re.sub(r"\\s+", " ", chat_rules)
+for expected in (
+    "request.auth.uid == request.resource.data.buyerId",
+    "request.resource.data.chatType == 'printing'",
+    "request.resource.data.participants.size() == 2",
+    ".data.role != 'admin'",
+    ".data.role == 'admin'",
+):
+    if expected not in chat_rules_compact:
+        violations.append(f"Printing chat creation must enforce buyer-to-official-admin-only access: {expected}")
+
+products_rules = tshirt_rules.split("match /tshirt_art_print_products/{printProductId}", 1)[-1].split("match /", 1)[0]
+products_rules_compact = re.sub(r"\\s+", " ", products_rules)
+if ".data.role == 'admin'" not in products_rules_compact or "request.resource.data.catalogManaged == true" not in products_rules_compact:
+    violations.append("Only the official admin may create managed catalog products")
+
 # Print stock can only decrease atomically with creation of the matching order.
 for expected in (
     "request.resource.data.lastOrderId is string",
