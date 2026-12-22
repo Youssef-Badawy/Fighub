@@ -39,7 +39,10 @@ jobs:
       - name: Validate T-Shirt Art Firestore rules with emulator
         run: npx --yes firebase-tools@15.32.1 emulators:exec --only firestore --project demo-tshirt-art "echo T-Shirt Art Firestore rules loaded"
       - run: flutter pub get
-      - run: python3 scripts/extract_logo.py
+      - name: Prepare high-resolution brand assets
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 scripts/extract_logo.py
       - run: dart run flutter_launcher_icons
       - run: dart format lib
       - run: flutter analyze --no-fatal-infos
