@@ -1933,5 +1933,84 @@ service cloud.firestore {
       }
     }
 
+
+    // T-Shirt Art print-order ledgers are independent subcollections.
+    // Parent document permissions do not cascade to these paths.
+    match /tshirt_art_products/{productId}/reservations/{buyerId} {
+      function orderProduct() {
+        return get(/databases/$(database)/documents/tshirt_art_products/$(productId)).data;
+      }
+      allow read: if request.auth != null
+                  && (request.auth.uid == buyerId
+                      || request.auth.uid == orderProduct().sellerId);
+      allow create: if request.auth != null
+                    && request.auth.uid == buyerId
+                    && orderProduct().productType == 'print_order'
+                    && orderProduct().buyerId == buyerId
+                    && request.resource.data.buyerId == buyerId
+                    && request.resource.data.sellerId == orderProduct().sellerId
+                    && request.resource.data.productId == productId
+                    && request.resource.data.chatId is string
+                    && request.resource.data.status == 'Active'
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.updatedAt == request.time;
+      allow update: if request.auth != null
+                    && (request.auth.uid == buyerId
+                        || request.auth.uid == orderProduct().sellerId)
+                    && request.resource.data.buyerId == resource.data.buyerId
+                    && request.resource.data.sellerId == resource.data.sellerId
+                    && request.resource.data.productId == resource.data.productId
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                       .hasOnly(['status', 'updatedAt', 'cancelledAt', 'settledAt'])
+                    && request.resource.data.status in ['Active', 'Cancelled', 'Settled'];
+      allow delete: if false;
+
+      match /events/{eventId} {
+        function reservation() {
+          return get(/databases/$(database)/documents/tshirt_art_products/$(productId)/reservations/$(buyerId)).data;
+        }
+        allow read: if request.auth != null
+                    && (request.auth.uid == buyerId
+                        || request.auth.uid == reservation().sellerId);
+        allow create: if request.auth != null
+                      && request.resource.data.actorId == request.auth.uid
+                      && request.resource.data.buyerId == buyerId
+                      && request.resource.data.sellerId == reservation().sellerId
+                      && (request.auth.uid == buyerId
+                          || request.auth.uid == reservation().sellerId)
+                      && request.resource.data.type is string
+                      && request.resource.data.status is string
+                      && request.resource.data.occurredAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    match /tshirt_art_chats/{chatId}/orders/{orderId} {
+      function chat() {
+        return get(/databases/$(database)/documents/tshirt_art_chats/$(chatId)).data;
+      }
+      allow read: if request.auth != null
+                  && request.auth.uid in chat().participants;
+      allow create: if request.auth != null
+                    && request.auth.uid == chat().buyerId
+                    && chat().chatType == 'printing'
+                    && request.resource.data.chatId == chatId
+                    && request.resource.data.buyerId == chat().buyerId
+                    && request.resource.data.sellerId == chat().sellerId
+                    && request.resource.data.status == 'Reserved'
+                    && request.resource.data.productId is string
+                    && request.resource.data.itemName is string
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.updatedAt == request.time;
+      allow update: if request.auth != null
+                    && request.auth.uid in chat().participants
+                    && request.resource.data.buyerId == resource.data.buyerId
+                    && request.resource.data.sellerId == resource.data.sellerId
+                    && request.resource.data.productId == resource.data.productId
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                       .hasOnly(['status', 'updatedAt', 'settledAt', 'cancelledAt']);
+      allow delete: if false;
+    }
+
   }
 }
