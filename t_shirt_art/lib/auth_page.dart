@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'auth_manager.dart';
+import 'brand_logo.dart';
 import 'interests_page.dart';
 
 class AuthPage extends StatefulWidget {
@@ -178,10 +179,8 @@ class _AuthPageState extends State<AuthPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    Icons.person_outline,
-                    size: 72,
-                    color: colors.primary,
+                  Center(
+                    child: TShirtArtLogo.image(width: 132, height: 132),
                   ),
                   const SizedBox(height: 16),
                   Text(
