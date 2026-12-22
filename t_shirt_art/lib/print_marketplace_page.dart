@@ -204,8 +204,13 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
       final catalogs = await CompanyFirebase.collection('print_businesses')
           .where('officialCatalog', isEqualTo: true)
           .get();
-      final official = catalogs.docs.where((doc) =>
-          doc.data()['active'] == true && doc.data()['ownerId'] != null).firstOrNull;
+      DocumentSnapshot<Map<String, dynamic>>? official;
+      for (final catalog in catalogs.docs) {
+        if (catalog.data()['active'] == true) {
+          official = catalog;
+          break;
+        }
+      }
       if (official == null) {
         throw StateError('المتجر الرسمي غير متاح حاليًا.');
       }
