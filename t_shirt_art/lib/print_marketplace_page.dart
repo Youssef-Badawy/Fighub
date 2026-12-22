@@ -239,50 +239,6 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
     }
   }
 
-  Future<void> _openOfficialCatalog() async {
-    try {
-      final result = await CompanyFirebase.collection('print_businesses')
-          .where('officialCatalog', isEqualTo: true)
-          .get();
-
-      // The officialCatalog marker is writable only by an admin according
-      // to Firestore rules. Do not read users/{uid}: those documents are private.
-      DocumentSnapshot<Map<String, dynamic>>? officialCatalog;
-      for (final candidate in result.docs) {
-        if (candidate.data()['officialCatalog'] == true &&
-            candidate.data()['active'] == true) {
-          officialCatalog = candidate;
-          break;
-        }
-      }
-
-      if (officialCatalog == null) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('الكتالوج الرسمي قيد التجهيز حاليًا')),
-          );
-        }
-        return;
-      }
-      if (!mounted) return;
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => PrintBusinessPage(
-            businessId: officialCatalog!.id,
-            isAdminCatalog: true,
-          ),
-        ),
-      );
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر فتح الكتالوج الرسمي: $error')),
-        );
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
