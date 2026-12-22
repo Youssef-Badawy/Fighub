@@ -57,10 +57,10 @@ const _printCategoryIcons = <String, IconData>{
   'تيشيرتات': Icons.checkroom,
   'مجات': Icons.coffee,
   'هدايا': Icons.card_giftcard,
-  'مجسمات': Icons.toys,
+  'مجسمات': Icons.view_in_ar_rounded,
   'ميداليات': Icons.military_tech,
   'استيكرات': Icons.sticky_note_2,
-  'خشبيات': Icons.chair,
+  'خشبيات': Icons.handyman_outlined,
   'سلاسل': Icons.link,
   'حظاظات': Icons.favorite,
   'شنط': Icons.shopping_bag,
@@ -120,7 +120,7 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
       ));
   }
 
-  Future<void> _openAdminCatalog() async {
+  Future<void> _openAdminCatalog({String? initialCategory}) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || user.isAnonymous) return;
     try {
@@ -155,6 +155,7 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
         MaterialPageRoute(
           builder: (_) => PrintBusinessPage(
             businessId: user.uid,
+            initialCategory: initialCategory,
             isAdminCatalog: true,
           ),
         ),
@@ -163,6 +164,71 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('تعذر فتح كتالوج الأدمن: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _selectCategory(String category) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null && !user.isAnonymous) {
+      try {
+        final profile = await CompanyFirebase.collection('users').doc(user.uid).get();
+        if (profile.data()?['role'] == 'admin') {
+          await _openAdminCatalog(initialCategory: category);
+          return;
+        }
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('تعذر التحقق من صلاحيات الحساب: $error')),
+          );
+        }
+        return;
+      }
+    }
+    if (mounted) setState(() => _selectedCategory = category);
+  }
+
+  Future<void> _openStoreChat() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.isAnonymous) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('سجّل الدخول أولًا للتواصل مع المتجر')),
+      );
+      return;
+    }
+    try {
+      final profile = await CompanyFirebase.collection('users').doc(user.uid).get();
+      if (profile.data()?['role'] == 'admin') return;
+      final catalogs = await CompanyFirebase.collection('print_businesses')
+          .where('officialCatalog', isEqualTo: true)
+          .get();
+      final official = catalogs.docs.where((doc) =>
+          doc.data()['active'] == true && doc.data()['ownerId'] != null).firstOrNull;
+      if (official == null) {
+        throw StateError('المتجر الرسمي غير متاح حاليًا.');
+      }
+      final chatId = await ChatService().getOrCreateChat(
+        productId: 'store_support',
+        productName: 'التواصل مع متجر T-Shirt Art',
+        sellerId: official.id,
+        chatType: 'printing',
+      );
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChatPage(
+            chatId: chatId,
+            productName: 'التواصل مع متجر T-Shirt Art',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر فتح محادثة المتجر: $error')),
         );
       }
     }
@@ -238,23 +304,26 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
           if (widget.onOpenAccount != null) IconButton(tooltip: 'الحساب', icon: const Icon(Icons.person_outline), onPressed: widget.onOpenAccount),
           if (widget.onOpenChats != null) IconButton(tooltip: 'المحادثات', icon: const Icon(Icons.chat_bubble_outline), onPressed: widget.onOpenChats),
           if (widget.onOpenSettings != null) IconButton(tooltip: 'الإعدادات', icon: const Icon(Icons.settings_outlined), onPressed: widget.onOpenSettings),
-          IconButton(
-            tooltip: 'الكتالوج الرسمي',
-            icon: const Icon(Icons.auto_awesome),
-            onPressed: _openOfficialCatalog,
-          ),
           StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
             stream: user == null || user.isAnonymous
                 ? const Stream<DocumentSnapshot<Map<String, dynamic>>>.empty()
                 : CompanyFirebase.collection('users').doc(user.uid).snapshots(),
             builder: (context, snapshot) {
-              if (snapshot.data?.data()?['role'] != 'admin') {
+              final isAdmin = snapshot.data?.data()?['role'] == 'admin';
+              if (isAdmin) {
+                return IconButton(
+                  tooltip: 'إدارة كتالوج T-Shirt Art',
+                  icon: const Icon(Icons.admin_panel_settings_outlined),
+                  onPressed: _openAdminCatalog,
+                );
+              }
+              if (user == null || user.isAnonymous) {
                 return const SizedBox.shrink();
               }
               return IconButton(
-                tooltip: 'كتالوج T-Shirt Art الرسمي',
-                icon: const Icon(Icons.admin_panel_settings_outlined),
-                onPressed: _openAdminCatalog,
+                tooltip: 'تواصل مع المتجر',
+                icon: const Icon(Icons.support_agent_rounded),
+                onPressed: _openStoreChat,
               );
             },
           ),
@@ -403,7 +472,7 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
                       ),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(24),
-                        onTap: () => setState(() => _selectedCategory = name),
+                        onTap: () => _selectCategory(name),
                         child: Stack(
                           children: [
                             Positioned(
@@ -503,7 +572,7 @@ class _PrintMarketplaceHomeState extends State<_PrintMarketplaceHome> {
         return PrintBusinessPage(
           businessId: catalog.id,
           initialCategory: category,
-          isAdminCatalog: true,
+          isAdminCatalog: false,
         );
       },
     );
@@ -966,6 +1035,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
     }
     setState(() => _busy = true);
     String? uploadedImageUrl;
+    String? openedChatId;
     try {
       String imageUrl = '';
       final selectedImage = result['image'] as XFile?;
@@ -995,6 +1065,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
           sellerId: widget.businessId,
           chatType: 'printing',
         );
+        openedChatId = chatId;
         await ChatService().sendMessage(
           chatId: chatId,
           text: [
@@ -1018,6 +1089,17 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('تم إرسال طلب التصميم لحساب T-Shirt Art')),
         );
+        if (openedChatId != null) {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ChatPage(
+                chatId: openedChatId!,
+                productName: 'حساب مشتريات الطباعة',
+              ),
+            ),
+          );
+        }
       }
     } catch (error) {
       if (uploadedImageUrl != null) {
