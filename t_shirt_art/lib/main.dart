@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app_localizations.dart';
@@ -12,6 +13,7 @@ import 'account_page.dart';
 import 'auth_page.dart';
 import 'brand_logo.dart';
 import 'chat_list_page.dart';
+import 'company_firebase.dart';
 import 'firebase_options.dart';
 import 'one_signal_service.dart';
 import 'print_marketplace_page.dart';
@@ -258,6 +260,85 @@ class _TShirtArtAppState extends State<TShirtArtApp> {
         },
       ),
     );
+
+    await _showFirstOrderGiftOffer();
+  }
+
+  Future<void> _showFirstOrderGiftOffer() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.isAnonymous || !mounted) return;
+
+    try {
+      final profile = await CompanyFirebase.collection('users')
+          .doc(user.uid)
+          .get()
+          .timeout(const Duration(seconds: 5));
+      if (!mounted || profile.data()?['role'] == 'admin') return;
+
+      final preferences = await SharedPreferences.getInstance();
+      final seenKey = 'tshirt_art_first_order_gift_seen_${user.uid}';
+      if (preferences.getBool(seenKey) == true || !mounted) return;
+
+      // Persist before showing so rebuilds or returning from the dialog never
+      // show the same welcome offer repeatedly on this installation.
+      await preferences.setBool(seenKey, true);
+      if (!mounted) return;
+
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        builder: (dialogContext) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            backgroundColor: const Color(0xFFFFF8E8),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+            ),
+            icon: const Icon(
+              Icons.card_giftcard_rounded,
+              size: 54,
+              color: Color(0xFFE89B27),
+            ),
+            title: const Text(
+              '🎉 هديتك علينا مع أول طلب!',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Color(0xFF493414),
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            content: const Text(
+              'اطلب أي قطعة من T-Shirt Art واختار قطعة تانية هدية من اختيارك 🎁\n\nابعتلنا اختيارك في المحادثة مع طلبك الأول، وهنأكد معاك تفاصيل الهدية.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                height: 1.65,
+                color: Color(0xFF65502D),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            actionsAlignment: MainAxisAlignment.center,
+            actions: [
+              FilledButton.icon(
+                onPressed: () => Navigator.pop(dialogContext),
+                icon: const Icon(Icons.shopping_bag_outlined),
+                label: const Text('يلا نتسوق'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF5146E5),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 13,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    } catch (error, stackTrace) {
+      debugPrint('T-Shirt Art first-order gift offer skipped: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
   }
 
   @override
