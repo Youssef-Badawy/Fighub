@@ -60,7 +60,7 @@ const _printCategoryIcons = <String, IconData>{
   'مجسمات': Icons.view_in_ar_rounded,
   'ميداليات': Icons.military_tech,
   'استيكرات': Icons.sticky_note_2,
-  'خشبيات': Icons.handyman_outlined,
+  'خشبيات': Icons.toys_outlined,
   'سلاسل': Icons.link,
   'حظاظات': Icons.favorite,
   'شنط': Icons.shopping_bag,
