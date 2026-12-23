@@ -49,7 +49,28 @@ for expected in (
     if expected not in chat_rules_compact:
         violations.append(f"Printing chat creation must enforce buyer-to-official-admin-only access: {expected}")
 
-products_rules = tshirt_rules.split("match /tshirt_art_print_products/{printProductId}", 1)[-1].split("match /", 1)[0]
+# First checkout writes the order, reservation, event, chat, and chat-order
+# projection atomically. New parent documents must be validated with getAfter.
+reservation_rules = tshirt_rules.split("match /tshirt_art_products/{productId}/reservations/{buyerId}", 1)[-1].split("match /tshirt_art_chats/{chatId}/orders", 1)[0]
+reservation_compact = re.sub(r"\\s+", " ", reservation_rules)
+if "orderProductAfter()" not in reservation_rules or "getAfter(/databases/$(database)/documents/tshirt_art_products/$(productId))" not in reservation_compact:
+    violations.append("Print order reservation must validate its newly-created parent order with getAfter")
+if "reservationAfter()" not in reservation_rules or "getAfter(/databases/$(database)/documents/tshirt_art_products/$(productId)/reservations/$(buyerId))" not in reservation_compact:
+    violations.append("Print order event must validate its newly-created reservation with getAfter")
+chat_order_rules = tshirt_rules.split("match /tshirt_art_chats/{chatId}/orders/{orderId}", 1)[-1]
+if "chatAfter()" not in chat_order_rules or "getAfter(/databases/$(database)/documents/tshirt_art_chats/$(chatId))" not in re.sub(r"\\s+", " ", chat_order_rules):
+    violations.append("First print order must validate a chat created in the same transaction")
+
+message_rules = tshirt_rules.split("match /tshirt_art_chats/{chatId}/messages/{messageId}", 1)[-1].split("match /", 1)[0]
+message_compact = re.sub(r"\\s+", " ", message_rules)
+if "tshirt_art_chats/$(chatId)" not in message_compact or "request.resource.data.senderId == request.auth.uid" not in message_compact:
+    violations.append("T-Shirt Art messages must use scoped chat membership rules")
+
+chat_page = (APP_ROOT / "lib/chat_page.dart").read_text(encoding="utf-8")
+if "Icons.done_all" in chat_page or "Icons.done" in chat_page or "markMessagesRead(" in chat_page:
+    violations.append("T-Shirt Art chat must not display or write sent/delivered/read checkmarks")
+
+products_rules = tshirt_rules.split("match /tshirt_art_print_products/{printProductId}", 1)[-1].split("match /", 1)[0]products_rules = tshirt_rules.split("match /tshirt_art_print_products/{printProductId}", 1)[-1].split("match /", 1)[0]
 products_rules_compact = re.sub(r"\s+", " ", products_rules)
 if ".data.role == 'admin'" not in products_rules_compact or "request.resource.data.get('catalogManaged', false) == true" not in products_rules_compact:
     violations.append("Only the official admin may create managed catalog products")
