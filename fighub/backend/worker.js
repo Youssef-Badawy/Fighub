@@ -69,8 +69,11 @@ function cloudinaryPublicId(assetUrl) {
   return { resourceType, publicId: decodeURIComponent(publicParts.join('/')) };
 }
 
-async function deleteCloudinaryAsset(assetUrl, env) {
+async function deleteCloudinaryAsset(assetUrl, env, expectedFolders = ['fighub']) {
   const { resourceType, publicId } = cloudinaryPublicId(assetUrl);
+  if (!expectedFolders.some((folder) => publicId.startsWith(`${folder}/`))) {
+    throw new Error('Cloudinary asset is outside the requested app folder');
+  }
   if (!env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET) {
     throw new Error('Cloudinary deletion credentials are not configured');
   }
@@ -118,9 +121,13 @@ async function deleteCloudinaryAsset(assetUrl, env) {
   }
 }
 
-async function readFirestoreDocument(path, idToken) {
+function firestoreCollectionName(appId, collection) {
+  return appId === 't_shirt_art' ? `tshirt_art_${collection}` : collection;
+}
+
+async function readFirestoreDocument(path, idToken, databaseId = '(default)') {
   const response = await fetch(
-      `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/${path}`,
+      `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/${(databaseId === '(default)' ? '(default)' : encodeURIComponent(databaseId))}/documents/${path}`,
       { headers: { Authorization: `Bearer ${idToken}` } },
   );
   if (response.status === 404) return null;
@@ -131,7 +138,41 @@ async function readFirestoreDocument(path, idToken) {
 }
 
 
-async function handleCloudinaryUploadSignature(body, payload, env) {
+async function handleCloudinaryUploadSignature(body, payload, idToken, env) {
+  const appId = body.appId ?? 'fighub';
+  if (!['fighub', 't_shirt_art'].includes(appId)) {
+    return new Response(JSON.stringify({ error: 'Unsupported app scope' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  const purpose = body.purpose ?? 'standard';
+  if (!['standard', 'catalog'].includes(purpose)) {
+    return new Response(JSON.stringify({ error: 'Unsupported upload purpose' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  if (purpose === 'catalog') {
+    if (appId !== 't_shirt_art') {
+      return new Response(JSON.stringify({ error: 'Catalog uploads are not available for this app scope' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    const userDocument = await readFirestoreDocument(
+      `${firestoreCollectionName(appId, 'users')}/${encodeURIComponent(payload.sub)}`,
+      idToken,
+      '(default)',
+    );
+    if (readStringField(userDocument?.fields, 'role') !== 'admin') {
+      return new Response(JSON.stringify({ error: 'Administrator role required for catalog uploads' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+  }
+
   const resourceType = body.resourceType;
   if (!['image', 'video'].includes(resourceType)) {
     return new Response(JSON.stringify({ error: 'Unsupported upload resource type' }), {
@@ -148,7 +189,7 @@ async function handleCloudinaryUploadSignature(body, payload, env) {
   }
 
   if (!env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET) {
-    return new Response(JSON.stringify({ error: 'Cloudinary upload credentials are not configured on the FigHub Worker' }), {
+    return new Response(JSON.stringify({ error: 'Cloudinary upload credentials are not configured on the company Worker' }), {
       status: 503,
       headers: { 'Content-Type': 'application/json' },
     });
@@ -156,7 +197,9 @@ async function handleCloudinaryUploadSignature(body, payload, env) {
 
   // Keep the upload folder server-controlled. The client receives only a
   // short-lived signature and never receives the Cloudinary API secret.
-  const folder = 'fighub';
+  const folder = appId === 't_shirt_art'
+    ? (purpose === 'catalog' ? 't_shirt_art/catalog' : 't_shirt_art/uploads')
+    : 'fighub';
   const timestamp = Math.floor(Date.now() / 1000).toString();
   const signatureText = `folder=${folder}&timestamp=${timestamp}${env.CLOUDINARY_API_SECRET}`;
   const digest = await crypto.subtle.digest(
@@ -180,6 +223,17 @@ async function handleCloudinaryUploadSignature(body, payload, env) {
 }
 
 async function handleCloudinaryDeletion(body, payload, idToken, env) {
+  const appId = body.appId ?? 'fighub';
+  if (!['fighub', 't_shirt_art'].includes(appId)) {
+    return new Response(JSON.stringify({ error: 'Unsupported app scope' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  const databaseId = '(default)';
+  const expectedFolders = appId === 't_shirt_art'
+    ? ['t_shirt_art']
+    : ['fighub', 'fighub_catalog', 'fighub_products'];
   const { ownerType, ownerId } = body;
   if (!ownerId || !['product', 'offer'].includes(ownerType)) {
     return new Response(JSON.stringify({ error: 'Invalid deletion request' }), {
@@ -189,9 +243,9 @@ async function handleCloudinaryDeletion(body, payload, idToken, env) {
   }
 
   const parentPath = ownerType === 'product'
-      ? `products/${encodeURIComponent(ownerId)}`
-      : `offers/${encodeURIComponent(ownerId)}`;
-  const parent = await readFirestoreDocument(parentPath, idToken);
+      ? `${firestoreCollectionName(appId, 'products')}/${encodeURIComponent(ownerId)}`
+      : `${firestoreCollectionName(appId, 'offers')}/${encodeURIComponent(ownerId)}`;
+  const parent = await readFirestoreDocument(parentPath, idToken, databaseId);
   if (!parent || readStringField(parent.fields, 'sellerId') !== payload.sub) {
     return new Response(JSON.stringify({ error: 'Owner verification failed' }), {
       status: 403,
@@ -242,8 +296,9 @@ async function handleCloudinaryDeletion(body, payload, idToken, env) {
         });
       }
       const source = await readFirestoreDocument(
-          `offers/${encodeURIComponent(ownerId)}/items/${encodeURIComponent(item.itemId)}`,
+          `${firestoreCollectionName(appId, 'offers')}/${encodeURIComponent(ownerId)}/items/${encodeURIComponent(item.itemId)}`,
           idToken,
+          databaseId,
       );
       if (!source) {
         if (item.assetUrls.length === 0) continue;
@@ -269,7 +324,7 @@ async function handleCloudinaryDeletion(body, payload, idToken, env) {
   }
 
   for (const assetUrl of requestedUrls) {
-    await deleteCloudinaryAsset(assetUrl, env);
+    await deleteCloudinaryAsset(assetUrl, env, expectedFolders);
   }
 
   return new Response(JSON.stringify({
@@ -335,7 +390,7 @@ export default {
       const body = await request.json();
 
       if (body.action === 'signCloudinaryUpload') {
-        return await handleCloudinaryUploadSignature(body, payload, env);
+        return await handleCloudinaryUploadSignature(body, payload, idToken, env);
       }
 
       if (body.action === 'deleteCloudinaryAssets') {
@@ -353,6 +408,14 @@ export default {
         }
       }
 
+      const appId = body.appId ?? 'fighub';
+      if (!['fighub', 't_shirt_art'].includes(appId)) {
+        return new Response(JSON.stringify({ error: 'Unsupported app scope' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      const databaseId = '(default)';
       const {
         userId,
         chatId,
@@ -380,7 +443,7 @@ export default {
       // arbitrary recipients. Read the chat using the caller's token so
       // Firestore security rules verify membership before sending.
       const chatResponse = await fetch(
-        `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/chats/${encodeURIComponent(chatId)}`,
+        `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/${(databaseId === '(default)' ? '(default)' : encodeURIComponent(databaseId))}/documents/${firestoreCollectionName(appId, 'chats')}/${encodeURIComponent(chatId)}`,
         {
           headers: {
             Authorization: `Bearer ${idToken}`,
@@ -421,7 +484,7 @@ export default {
       // Only deliver a push for a message that actually exists in this chat
       // and was created by the authenticated caller.
       const messageResponse = await fetch(
-        `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}`,
+        `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/${(databaseId === '(default)' ? '(default)' : encodeURIComponent(databaseId))}/documents/${firestoreCollectionName(appId, 'chats')}/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}`,
         {
           headers: {
             Authorization: `Bearer ${idToken}`,
@@ -452,6 +515,19 @@ export default {
         );
       }
 
+      const oneSignalAppId = appId === 't_shirt_art'
+        ? env.ONESIGNAL_TSHIRT_ART_APP_ID
+        : 'e8996f31-dd11-4713-ae16-5e8e8635e737';
+      const oneSignalRestApiKey = appId === 't_shirt_art'
+        ? env.ONESIGNAL_TSHIRT_ART_REST_API_KEY
+        : env.ONESIGNAL_REST_API_KEY;
+      if (!oneSignalAppId || !oneSignalRestApiKey) {
+        return new Response(
+          JSON.stringify({ error: 'Push notifications are not configured for this app' }),
+          { status: 503, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
       const response = await fetch(
         'https://api.onesignal.com/notifications',
         {
@@ -459,11 +535,10 @@ export default {
           headers: {
             'Content-Type': 'application/json',
             Authorization:
-              `Key ${env.ONESIGNAL_REST_API_KEY}`,
+              `Key ${oneSignalRestApiKey}`,
           },
           body: JSON.stringify({
-            app_id:
-              'e8996f31-dd11-4713-ae16-5e8e8635e737',
+            app_id: oneSignalAppId,
             target_channel: 'push',
             include_aliases: {
               external_id: [userId],
@@ -491,7 +566,7 @@ export default {
     } catch (error) {
       // Keep detailed diagnostics in Cloudflare logs without exposing tokens,
       // request headers, or Cloudinary secrets to the mobile client.
-      console.error('FIGHUB WORKER REQUEST ERROR:', error);
+      console.error('COMPANY WORKER REQUEST ERROR:', error);
       return new Response(
         JSON.stringify({
           error: 'Unauthorized',

@@ -1,0 +1,17 @@
+# This file configures the analyzer for the active Flutter application.
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
+    - windows/**
+    - macos/**
+    - linux/**
+    - backup_*/**
+
+linter:
+  rules:
+    # Keep the Flutter team's recommended lint rules enabled.

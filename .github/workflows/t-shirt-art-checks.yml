@@ -1,0 +1,82 @@
+name: T-Shirt Art Flutter checks
+
+on:
+  pull_request:
+    paths:
+      - 't_shirt_art/**'
+      - 'fighub/backend/worker.js'
+      - 'fighub/backend/package.json'
+      - 'fighub/firebase.json'
+      - 'fighub/firestore.rules'
+      - '.github/workflows/t-shirt-art-checks.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: t-shirt-art-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: t_shirt_art
+    steps:
+      - uses: actions/checkout@v4
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-cleanup: on-success
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Validate shared company Worker syntax
+        working-directory: fighub/backend
+        run: npm test
+      - name: Check company service and data isolation
+        run: python3 scripts/check_company_isolation.py
+      - name: Install Firestore rules test dependencies
+        run: npm install --no-save --no-package-lock firebase @firebase/rules-unit-testing
+      - name: Validate T-Shirt Art admin, buyer, chat and checkout permissions
+        run: npx --yes firebase-tools@15.32.1 emulators:exec --only firestore --project demo-tshirt-art "node scripts/firestore_rules_test.mjs"
+      - run: flutter pub get
+      - name: Prepare high-resolution brand assets
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 scripts/extract_logo.py
+      - run: dart run flutter_launcher_icons
+      - run: dart format lib
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - name: Ensure Maven Central is available to included Gradle builds
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/ensure-maven-central.gradle" <<'EOF'
+          gradle.beforeSettings { settings ->
+              settings.pluginManagement.repositories.mavenCentral()
+              settings.pluginManagement.repositories.gradlePluginPortal()
+          }
+          EOF
+      - name: Build Android debug APK with dependency retry
+        shell: bash
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "Android build attempt $attempt/4"
+            if flutter build apk --debug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 30))
+              echo "Build failed; waiting ${delay}s before retry (temporary Maven/Gradle rate limits can clear)."
+              sleep "$delay"
+            fi
+          done
+          echo "Android build failed after four attempts."
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t-shirt-art-debug-apk
+          path: t_shirt_art/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 7
