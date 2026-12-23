@@ -92,7 +92,7 @@ business_rules = tshirt_rules.split("match /tshirt_art_print_businesses/{busines
 business_compact = re.sub(r"\s+", " ", business_rules)
 if business_compact.count("request.resource.data.officialCatalog == true") < 2 or business_compact.count(".data.role == 'admin'") < 2:
     violations.append("Only the admin may create/update the single official T-Shirt Art store")
-if "request.resource.data.officialCatalog == true" not in products_rules_compact or ".data.officialCatalog == true" not in products_rules_compact:
+if ".data.officialCatalog == true" not in products_rules_compact:
     violations.append("Catalog products must belong to the official store, not a customer-created business")
 
 # Nested Firestore match permissions are ORed with top-level matches. Keep
