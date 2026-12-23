@@ -1957,7 +1957,7 @@ service cloud.firestore {
         return getAfter(/databases/$(database)/documents/tshirt_art_products/$(request.resource.data.productId)).data;
       }
       function reservationAfter() {
-        return getAfter(/databases/$(database)/documents/tshirt_art_products/$(request.resource.data.productId)/reservations/$(chat().buyerId)).data;
+        return getAfter(/databases/$(database)/documents/tshirt_art_products/$(request.resource.data.productId)/reservations/$(chatAfter().buyerId)).data;
       }
 
       allow read: if request.auth != null
