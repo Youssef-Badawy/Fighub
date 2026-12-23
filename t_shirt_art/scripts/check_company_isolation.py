@@ -107,7 +107,7 @@ if "allow update: if false;" not in message_rules or "request.resource.data.crea
 # T-Shirt Art order documents contain private buyer details. They are
 # readable only by the buyer and the single official seller.
 order_parent_rules = tshirt_rules.split("match /tshirt_art_products/{productId}", 1)[-1].split("match /", 1)[0]
-order_parent_compact = re.sub(r"\\s+", " ", order_parent_rules)
+order_parent_compact = re.sub(r"\s+", " ", order_parent_rules)
 if "resource.data.buyerId == request.auth.uid" not in order_parent_compact or "resource.data.sellerId == request.auth.uid" not in order_parent_compact:
     violations.append("Private print orders must be readable only by their buyer and seller")
 if "allow read: if request.auth != null;" in order_parent_rules:
