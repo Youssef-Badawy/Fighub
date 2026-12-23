@@ -950,6 +950,29 @@ service cloud.firestore {
       }
     }
 
+    // T-Shirt Art message rules must target the namespaced chat path.
+    // No delivered/read receipts are stored or required by this chat design.
+    match /tshirt_art_chats/{chatId}/messages/{messageId} {
+      function chat() {
+        return get(/databases/$(database)/documents/tshirt_art_chats/$(chatId)).data;
+      }
+      allow read: if request.auth != null
+                  && request.auth.uid in chat().participants;
+      allow create: if request.auth != null
+                    && request.auth.uid in chat().participants
+                    && request.resource.data.senderId == request.auth.uid
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.text is string
+                    && (
+                      !request.resource.data.keys().hasAny(['type'])
+                      || request.resource.data.type in ['image', 'video', 'audio']
+                    );
+      allow update: if false;
+      allow delete: if request.auth != null
+                    && request.auth.uid in chat().participants
+                    && resource.data.senderId == request.auth.uid;
+    }
+
     // T-Shirt Art isolated collections (same default database).
 
     match /tshirt_art_products/{productId} {
@@ -1940,15 +1963,20 @@ service cloud.firestore {
       function orderProduct() {
         return get(/databases/$(database)/documents/tshirt_art_products/$(productId)).data;
       }
+      function orderProductAfter() {
+        return getAfter(/databases/$(database)/documents/tshirt_art_products/$(productId)).data;
+      }
       allow read: if request.auth != null
                   && (request.auth.uid == buyerId
                       || request.auth.uid == orderProduct().sellerId);
+      // The order parent is created in the same atomic transaction as this
+      // reservation, so validate it with getAfter rather than get.
       allow create: if request.auth != null
                     && request.auth.uid == buyerId
-                    && orderProduct().productType == 'print_order'
-                    && orderProduct().buyerId == buyerId
+                    && orderProductAfter().productType == 'print_order'
+                    && orderProductAfter().buyerId == buyerId
                     && request.resource.data.buyerId == buyerId
-                    && request.resource.data.sellerId == orderProduct().sellerId
+                    && request.resource.data.sellerId == orderProductAfter().sellerId
                     && request.resource.data.productId == productId
                     && request.resource.data.chatId is string
                     && request.resource.data.status == 'Active'
@@ -1969,15 +1997,19 @@ service cloud.firestore {
         function reservation() {
           return get(/databases/$(database)/documents/tshirt_art_products/$(productId)/reservations/$(buyerId)).data;
         }
+        function reservationAfter() {
+          return getAfter(/databases/$(database)/documents/tshirt_art_products/$(productId)/reservations/$(buyerId)).data;
+        }
         allow read: if request.auth != null
                     && (request.auth.uid == buyerId
                         || request.auth.uid == reservation().sellerId);
+        // The reservation is also created in this transaction.
         allow create: if request.auth != null
                       && request.resource.data.actorId == request.auth.uid
                       && request.resource.data.buyerId == buyerId
-                      && request.resource.data.sellerId == reservation().sellerId
+                      && request.resource.data.sellerId == reservationAfter().sellerId
                       && (request.auth.uid == buyerId
-                          || request.auth.uid == reservation().sellerId)
+                          || request.auth.uid == reservationAfter().sellerId)
                       && request.resource.data.type is string
                       && request.resource.data.status is string
                       && request.resource.data.occurredAt == request.time;
