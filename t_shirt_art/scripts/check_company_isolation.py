@@ -77,6 +77,31 @@ products_rules_compact = re.sub(r"\s+", " ", products_rules)
 if ".data.role == 'admin'" not in products_rules_compact or "request.resource.data.get('catalogManaged', false) == true" not in products_rules_compact:
     violations.append("Only the official admin may create managed catalog products")
 
+# A customer cannot create or promote an admin account, and cannot mark a
+# public seller profile as an admin. Only the project owner changes user roles.
+user_rules = tshirt_rules.split("match /tshirt_art_users/{userId}", 1)[-1].split("match /", 1)[0]
+if "request.resource.data.role == 'user'" not in user_rules or ".affectedKeys()" not in user_rules or ".hasAny(['role'])" not in user_rules:
+    violations.append("T-Shirt Art users must not be able to self-assign or change admin roles")
+seller_profile_rules = tshirt_rules.split("match /tshirt_art_seller_profiles/{sellerId}", 1)[-1].split("match /", 1)[0]
+if "!request.resource.data.diff(resource.data).affectedKeys().hasAny([" not in re.sub(r"\\s+", "", seller_profile_rules):
+    violations.append("Seller profiles must not allow self-assignment of admin/verification flags")
+
+business_rules = tshirt_rules.split("match /tshirt_art_print_businesses/{businessId}", 1)[-1].split("match /", 1)[0]
+business_compact = re.sub(r"\\s+", " ", business_rules)
+if business_compact.count("request.resource.data.officialCatalog == true") < 2 or business_compact.count(".data.role == 'admin'") < 2:
+    violations.append("Only the admin may create/update the single official T-Shirt Art store")
+if "request.resource.data.officialCatalog == true" not in products_rules_compact or ".data.officialCatalog == true" not in products_rules_compact:
+    violations.append("Catalog products must belong to the official store, not a customer-created business")
+
+# Nested Firestore match permissions are ORed with top-level matches. Keep
+# exactly one strict message rule; a permissive nested rule would override
+# the explicit top-level denial of delivery/read receipts.
+chat_document_rules = tshirt_rules.split("match /tshirt_art_chats/{chatId}", 1)[-1].split("// T-Shirt Art print-order ledgers", 1)[0]
+if "match /messages/{messageId}" in chat_document_rules or "deliveredAt" in chat_document_rules or "readAt" in chat_document_rules:
+    violations.append("Chat rules must not contain nested duplicate message permissions or delivery/read receipts")
+if "allow update: if false;" not in message_rules or "request.resource.data.createdAt == request.time" not in message_compact:
+    violations.append("Messages must use the strict single-path participant-only create rule with no updates")
+
 # Print stock can only decrease atomically with creation of the matching order.
 for expected in (
     "request.resource.data.lastOrderId is string",
