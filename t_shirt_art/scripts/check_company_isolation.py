@@ -64,7 +64,7 @@ if "chatAfter()" not in chat_order_rules or "getAfter(/databases/$(database)/doc
     violations.append("First print order must validate a chat created in the same transaction")
 
 chat_order_rules = tshirt_rules.split("match /tshirt_art_chats/{chatId}/orders/{orderId}", 1)[-1].split("match /tshirt_art_chats/{chatId}/sales/{saleId}", 1)[0]
-chat_order_compact = re.sub(r"\\s+", " ", chat_order_rules)
+chat_order_compact = re.sub(r"\s+", " ", chat_order_rules)
 for expected in (
     "orderAfter().productType == 'print_order'",
     "reservationAfter().status == 'Active'",
@@ -74,7 +74,7 @@ for expected in (
         violations.append(f"Chat order projections must be backed by a real reserved order: {expected}")
 
 sale_rules = tshirt_rules.split("match /tshirt_art_chats/{chatId}/sales/{saleId}", 1)[-1].split("match /", 1)[0]
-sale_compact = re.sub(r"\\s+", " ", sale_rules)
+sale_compact = re.sub(r"\s+", " ", sale_rules)
 for expected in (
     "request.auth.uid == chat().sellerId",
     "orderAfter().status == 'Sold'",
