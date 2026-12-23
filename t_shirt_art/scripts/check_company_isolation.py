@@ -58,11 +58,11 @@ if "orderProductAfter()" not in reservation_rules or "getAfter(/databases/$(data
 if "reservationAfter()" not in reservation_rules or "getAfter(/databases/$(database)/documents/tshirt_art_products/$(productId)/reservations/$(buyerId))" not in reservation_compact:
     violations.append("Print order event must validate its newly-created reservation with getAfter")
 chat_order_rules = tshirt_rules.split("match /tshirt_art_chats/{chatId}/orders/{orderId}", 1)[-1]
-if "chatAfter()" not in chat_order_rules or "getAfter(/databases/$(database)/documents/tshirt_art_chats/$(chatId))" not in re.sub(r"\\s+", " ", chat_order_rules):
+if "chatAfter()" not in chat_order_rules or "getAfter(/databases/$(database)/documents/tshirt_art_chats/$(chatId))" not in re.sub(r"\s+", " ", chat_order_rules):
     violations.append("First print order must validate a chat created in the same transaction")
 
 message_rules = rules.split("match /tshirt_art_chats/{chatId}/messages/{messageId}", 1)[-1].split("match /", 1)[0]
-message_compact = re.sub(r"\\s+", " ", message_rules)
+message_compact = re.sub(r"\s+", " ", message_rules)
 if "tshirt_art_chats/$(chatId)" not in message_compact or "request.resource.data.senderId == request.auth.uid" not in message_compact:
     violations.append("T-Shirt Art messages must use scoped chat membership rules")
 
@@ -83,11 +83,11 @@ user_rules = tshirt_rules.split("match /tshirt_art_users/{userId}", 1)[-1].split
 if "request.resource.data.role == 'user'" not in user_rules or ".affectedKeys()" not in user_rules or ".hasAny(['role'])" not in user_rules:
     violations.append("T-Shirt Art users must not be able to self-assign or change admin roles")
 seller_profile_rules = tshirt_rules.split("match /tshirt_art_seller_profiles/{sellerId}", 1)[-1].split("match /", 1)[0]
-if "!request.resource.data.diff(resource.data).affectedKeys().hasAny([" not in re.sub(r"\\s+", "", seller_profile_rules):
+if "!request.resource.data.diff(resource.data).affectedKeys().hasAny([" not in re.sub(r"\s+", "", seller_profile_rules):
     violations.append("Seller profiles must not allow self-assignment of admin/verification flags")
 
 business_rules = tshirt_rules.split("match /tshirt_art_print_businesses/{businessId}", 1)[-1].split("match /", 1)[0]
-business_compact = re.sub(r"\\s+", " ", business_rules)
+business_compact = re.sub(r"\s+", " ", business_rules)
 if business_compact.count("request.resource.data.officialCatalog == true") < 2 or business_compact.count(".data.role == 'admin'") < 2:
     violations.append("Only the admin may create/update the single official T-Shirt Art store")
 if "request.resource.data.officialCatalog == true" not in products_rules_compact or ".data.officialCatalog == true" not in products_rules_compact:
