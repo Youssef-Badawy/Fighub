@@ -2731,15 +2731,4 @@ class ChatService {
     });
   }
 
-  Future<void> markChatAsRead(String chatId) async {
-    final user = _auth.currentUser;
-
-    if (user == null || chatId.isEmpty) {
-      return;
-    }
-
-    await CompanyFirebase.collection('chats').doc(chatId).update({
-      'lastReadBy.${user.uid}': FieldValue.serverTimestamp(),
-    });
-  }
 }
