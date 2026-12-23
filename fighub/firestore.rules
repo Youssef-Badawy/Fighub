@@ -986,7 +986,13 @@ service cloud.firestore {
 
     match /tshirt_art_products/{productId} {
 
-      allow read: if request.auth != null;
+      // This collection contains private order records, not public catalog
+      // products. Only the buyer and the official seller may read an order.
+      allow read: if request.auth != null
+                  && (
+                    resource.data.buyerId == request.auth.uid
+                    || resource.data.sellerId == request.auth.uid
+                  );
 
       allow create: if request.auth != null
                     && (
