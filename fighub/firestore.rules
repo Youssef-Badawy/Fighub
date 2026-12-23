@@ -1953,29 +1953,122 @@ service cloud.firestore {
       function chatAfter() {
         return getAfter(/databases/$(database)/documents/tshirt_art_chats/$(chatId)).data;
       }
+      function orderAfter() {
+        return getAfter(/databases/$(database)/documents/tshirt_art_products/$(request.resource.data.productId)).data;
+      }
+      function reservationAfter() {
+        return getAfter(/databases/$(database)/documents/tshirt_art_products/$(request.resource.data.productId)/reservations/$(chatAfter().buyerId)).data;
+      }
+
       allow read: if request.auth != null
                   && request.auth.uid in chat().participants;
-      // The first order may create its chat in the same transaction.
+
+      // A chat-order row is only a projection of a real, atomically reserved
+      // print order. A buyer cannot fabricate a shipping/order row in chat.
       allow create: if request.auth != null
                     && request.auth.uid == chatAfter().buyerId
                     && chatAfter().chatType == 'printing'
                     && request.resource.data.chatId == chatId
                     && request.resource.data.buyerId == chatAfter().buyerId
                     && request.resource.data.sellerId == chatAfter().sellerId
+                    && request.resource.data.source == 'product'
                     && request.resource.data.status == 'Reserved'
                     && request.resource.data.productId is string
                     && request.resource.data.itemName is string
+                    && existsAfter(/databases/$(database)/documents/tshirt_art_products/$(request.resource.data.productId))
+                    && orderAfter().productType == 'print_order'
+                    && orderAfter().sourcePrintProductId is string
+                    && orderAfter().buyerId == chatAfter().buyerId
+                    && orderAfter().sellerId == chatAfter().sellerId
+                    && orderAfter().chatId == chatId
+                    && orderAfter().reservedBy == chatAfter().buyerId
+                    && orderAfter().status == 'Reserved'
+                    && orderAfter().name == request.resource.data.itemName
+                    && orderAfter().price == request.resource.data.price
+                    && existsAfter(/databases/$(database)/documents/tshirt_art_products/$(request.resource.data.productId)/reservations/$(chatAfter().buyerId))
+                    && reservationAfter().productId == request.resource.data.productId
+                    && reservationAfter().buyerId == chatAfter().buyerId
+                    && reservationAfter().sellerId == chatAfter().sellerId
+                    && reservationAfter().chatId == chatId
+                    && reservationAfter().status == 'Active'
                     && request.resource.data.createdAt == request.time
                     && request.resource.data.updatedAt == request.time;
+
+      // Only the official seller can settle an order. Either participant may
+      // cancel it, but only when the authoritative order and reservation are
+      // both cancelled in the same atomic write.
       allow update: if request.auth != null
                     && request.auth.uid in chat().participants
                     && request.resource.data.buyerId == resource.data.buyerId
                     && request.resource.data.sellerId == resource.data.sellerId
                     && request.resource.data.productId == resource.data.productId
+                    && request.resource.data.chatId == resource.data.chatId
                     && request.resource.data.diff(resource.data).affectedKeys()
-                       .hasOnly(['status', 'updatedAt', 'settledAt', 'cancelledAt']);
+                       .hasOnly(['status', 'updatedAt', 'settledAt', 'cancelledAt'])
+                    && (
+                      (
+                        request.auth.uid == chat().sellerId
+                        && request.resource.data.status == 'Settled'
+                        && orderAfter().status == 'Sold'
+                        && orderAfter().soldTo == chat().buyerId
+                        && reservationAfter().status == 'Settled'
+                      )
+                      || (
+                        request.resource.data.status == 'Cancelled'
+                        && orderAfter().status == 'Available'
+                        && (orderAfter().reservedBy == null || orderAfter().reservedBy == '')
+                        && reservationAfter().status == 'Cancelled'
+                      )
+                    );
       allow delete: if false;
     }
+
+    match /tshirt_art_chats/{chatId}/sales/{saleId} {
+      function chat() {
+        return get(/databases/$(database)/documents/tshirt_art_chats/$(chatId)).data;
+      }
+      function orderAfter() {
+        return getAfter(/databases/$(database)/documents/tshirt_art_products/$(request.resource.data.productId)).data;
+      }
+      function reservationAfter() {
+        return getAfter(/databases/$(database)/documents/tshirt_art_products/$(request.resource.data.productId)/reservations/$(chat().buyerId)).data;
+      }
+      function chatOrderAfter() {
+        return getAfter(/databases/$(database)/documents/tshirt_art_chats/$(chatId)/orders/product_$(request.resource.data.productId)).data;
+      }
+
+      allow read: if request.auth != null
+                  && request.auth.uid in chat().participants;
+      allow create: if request.auth != null
+                    && request.auth.uid == chat().sellerId
+                    && request.resource.data.saleId == saleId
+                    && request.resource.data.orderId == 'product_' + request.resource.data.productId
+                    && request.resource.data.source == 'product'
+                    && request.resource.data.chatId == chatId
+                    && request.resource.data.buyerId == chat().buyerId
+                    && request.resource.data.sellerId == chat().sellerId
+                    && request.resource.data.status == 'Settled'
+                    && request.resource.data.itemName is string
+                    && existsAfter(/databases/$(database)/documents/tshirt_art_products/$(request.resource.data.productId))
+                    && orderAfter().status == 'Sold'
+                    && orderAfter().soldTo == chat().buyerId
+                    && orderAfter().buyerId == chat().buyerId
+                    && orderAfter().sellerId == chat().sellerId
+                    && orderAfter().chatId == chatId
+                    && orderAfter().name == request.resource.data.itemName
+                    && orderAfter().price == request.resource.data.price
+                    && existsAfter(/databases/$(database)/documents/tshirt_art_products/$(request.resource.data.productId)/reservations/$(chat().buyerId))
+                    && reservationAfter().status == 'Settled'
+                    && reservationAfter().buyerId == chat().buyerId
+                    && reservationAfter().sellerId == chat().sellerId
+                    && reservationAfter().chatId == chatId
+                    && existsAfter(/databases/$(database)/documents/tshirt_art_chats/$(chatId)/orders/product_$(request.resource.data.productId))
+                    && chatOrderAfter().status == 'Settled'
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.soldAt == request.time;
+      allow update, delete: if false;
+    }
+
 
   }
 }
