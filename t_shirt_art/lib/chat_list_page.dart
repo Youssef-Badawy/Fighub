@@ -189,25 +189,4 @@ class ChatListPage extends StatelessWidget {
       },
     );
   }
-
-
-    String chatId,
-    ChatService service,
-    Widget child,
-  ) {
-    if (chatId.isEmpty) return child;
-    return StreamBuilder<List<Map<String, dynamic>>>(
-      stream: service.watchRecentMessages(chatId),
-      builder: (context, snapshot) {
-        final messages = snapshot.data;
-        if (messages != null && messages.isNotEmpty) {
-          unawaited(service.markMessagesDelivered(
-            chatId: chatId,
-            messages: messages,
-          ));
-        }
-        return child;
-      },
-    );
-  }
 }
