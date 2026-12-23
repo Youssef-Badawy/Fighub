@@ -823,7 +823,8 @@ service cloud.firestore {
                            'settledOrders',
                            'updatedAt',
                            'lastMessage',
-                           'clearedAt'
+                           'clearedAt',
+                           'lastReadBy'
                          ])
                     && (
                       !request.resource.data.diff(resource.data)
@@ -876,7 +877,25 @@ service cloud.firestore {
                            ) == request.time
                       )
                     )
-;
+                    && (
+                      !request.resource.data.diff(resource.data)
+                         .affectedKeys().hasAny(['lastReadBy'])
+                      || (
+                        'lastReadBy' in request.resource.data
+                        && request.resource.data.lastReadBy is map
+                        && (
+                          !('lastReadBy' in resource.data)
+                          ? request.resource.data.lastReadBy.keys()
+                              .hasOnly([request.auth.uid])
+                          : request.resource.data.lastReadBy.diff(
+                              resource.data.lastReadBy
+                            ).affectedKeys().hasOnly([request.auth.uid])
+                        )
+                        && request.resource.data.lastReadBy.get(
+                             request.auth.uid, null
+                           ) == request.time
+                      )
+                    );
 
       allow delete: if false;
 
@@ -931,8 +950,8 @@ service cloud.firestore {
       }
     }
 
-    // T-Shirt Art message rules must target the namespaced chat path.
-    // No delivered/read receipts are stored or required by this chat design.
+    // T-Shirt Art messages use the namespaced chat path, not FigHub's /chats.
+    // This app intentionally has no sent, delivered, or read receipts.
     match /tshirt_art_chats/{chatId}/messages/{messageId} {
       function chat() {
         return get(/databases/$(database)/documents/tshirt_art_chats/$(chatId)).data;
@@ -1810,8 +1829,7 @@ service cloud.firestore {
                            'settledOrders',
                            'updatedAt',
                            'lastMessage',
-                           'clearedAt',
-                           'lastReadBy'
+                           'clearedAt'
                          ])
                     && (
                       !request.resource.data.diff(resource.data)
@@ -1864,25 +1882,7 @@ service cloud.firestore {
                            ) == request.time
                       )
                     )
-                    && (
-                      !request.resource.data.diff(resource.data)
-                         .affectedKeys().hasAny(['lastReadBy'])
-                      || (
-                        'lastReadBy' in request.resource.data
-                        && request.resource.data.lastReadBy is map
-                        && (
-                          !('lastReadBy' in resource.data)
-                          ? request.resource.data.lastReadBy.keys()
-                              .hasOnly([request.auth.uid])
-                          : request.resource.data.lastReadBy.diff(
-                              resource.data.lastReadBy
-                            ).affectedKeys().hasOnly([request.auth.uid])
-                        )
-                        && request.resource.data.lastReadBy.get(
-                             request.auth.uid, null
-                           ) == request.time
-                      )
-                    );
+;
 
       allow delete: if false;
 
@@ -1950,8 +1950,7 @@ service cloud.firestore {
       allow read: if request.auth != null
                   && (request.auth.uid == buyerId
                       || request.auth.uid == orderProduct().sellerId);
-      // The order parent is created in the same atomic transaction as this
-      // reservation, so validate it with getAfter rather than get.
+      // The order parent is created in the same atomic transaction as this reservation.
       allow create: if request.auth != null
                     && request.auth.uid == buyerId
                     && orderProductAfter().productType == 'print_order'
@@ -1984,7 +1983,7 @@ service cloud.firestore {
         allow read: if request.auth != null
                     && (request.auth.uid == buyerId
                         || request.auth.uid == reservation().sellerId);
-        // The reservation is also created in this transaction.
+        // The reservation is created in the same atomic transaction.
         allow create: if request.auth != null
                       && request.resource.data.actorId == request.auth.uid
                       && request.resource.data.buyerId == buyerId
