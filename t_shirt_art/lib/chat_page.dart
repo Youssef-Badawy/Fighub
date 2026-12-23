@@ -924,30 +924,11 @@ class _ChatPageState extends State<ChatPage> {
       return bubble;
     }
 
-    final readAt = message['readAt'];
-    final deliveredAt = message['deliveredAt'];
-    final statusIcon = readAt != null || deliveredAt != null
-        ? Icons.done_all
-        : Icons.done;
-    final statusColor = readAt != null
-        ? Colors.green
-        : Theme.of(context).colorScheme.onSurfaceVariant;
-
     return GestureDetector(
       onLongPress: () {
         _confirmDeleteMessage(message);
       },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          bubble,
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 14, bottom: 5),
-            child: Icon(statusIcon, size: 16, color: statusColor),
-          ),
-        ],
-      ),
+      child: bubble,
     );
   }
 
@@ -1555,14 +1536,6 @@ class _ChatPageState extends State<ChatPage> {
                 if (_hasMessagesNotifier.value != messages.isNotEmpty) {
                   _hasMessagesNotifier.value = messages.isNotEmpty;
                 }
-                if (messages.isNotEmpty) {
-                  // Messages visible in the open conversation are read.
-                  unawaited(_chatService.markMessagesRead(
-                    chatId: widget.chatId,
-                    messages: messages,
-                  ));
-                }
-
                 if (messages.isEmpty) {
                   return Center(
                     child: Column(
