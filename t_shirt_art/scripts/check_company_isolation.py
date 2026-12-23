@@ -43,7 +43,9 @@ for expected in (
     "request.auth.uid == request.resource.data.buyerId",
     "request.resource.data.chatType == 'printing'",
     "request.resource.data.participants.size() == 2",
-    ".data.role != 'admin'",
+    ".data.get('role', 'user') == 'user'",
+    ".data.role == 'admin'",
+    ".data.officialCatalog == true",
     ".data.role == 'admin'",
 ):
     if expected not in chat_rules_compact:
