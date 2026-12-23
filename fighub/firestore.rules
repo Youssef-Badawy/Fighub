@@ -811,7 +811,16 @@ service cloud.firestore {
                     )
                     && get(
                       /databases/$(database)/documents/tshirt_art_users/$(request.resource.data.sellerId)
-                    ).data.role == 'admin';
+                    ).data.role == 'admin'
+                    && exists(
+                      /databases/$(database)/documents/tshirt_art_print_businesses/$(request.resource.data.sellerId)
+                    )
+                    && get(
+                      /databases/$(database)/documents/tshirt_art_print_businesses/$(request.resource.data.sellerId)
+                    ).data.ownerId == request.resource.data.sellerId
+                    && get(
+                      /databases/$(database)/documents/tshirt_art_print_businesses/$(request.resource.data.sellerId)
+                    ).data.officialCatalog == true;
 
       allow update: if request.auth != null
                     && request.auth.uid in resource.data.participants
@@ -1626,6 +1635,7 @@ service cloud.firestore {
       allow create: if request.auth != null
                     && request.auth.uid == businessId
                     && request.resource.data.ownerId == request.auth.uid
+                    && request.resource.data.officialCatalog == true
                     && exists(
                       /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                     )
@@ -1635,6 +1645,7 @@ service cloud.firestore {
       allow update: if request.auth != null
                     && request.auth.uid == businessId
                     && request.resource.data.ownerId == request.auth.uid
+                    && request.resource.data.officialCatalog == true
                     && exists(
                       /databases/$(database)/documents/tshirt_art_users/$(request.auth.uid)
                     )
@@ -1663,6 +1674,12 @@ service cloud.firestore {
                     && exists(
                       /databases/$(database)/documents/tshirt_art_print_businesses/$(request.auth.uid)
                     )
+                    && get(
+                      /databases/$(database)/documents/tshirt_art_print_businesses/$(request.auth.uid)
+                    ).data.ownerId == request.auth.uid
+                    && get(
+                      /databases/$(database)/documents/tshirt_art_print_businesses/$(request.auth.uid)
+                    ).data.officialCatalog == true
                     && request.resource.data.get('catalogManaged', false) == true
                     && request.resource.data.catalogOwnerId == request.auth.uid;
       allow update: if request.auth != null
@@ -1886,7 +1903,7 @@ service cloud.firestore {
 
       allow delete: if false;
 
-      match /messages/{messageId} {
+ {
 
         allow read: if request.auth != null
                     && request.auth.uid in
