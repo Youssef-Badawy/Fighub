@@ -185,6 +185,36 @@ try {
       senderId: 'admin-uid', text: 'Hello buyer', createdAt: serverTimestamp(),
     })),
   );
+
+  for (const [type, id] of [
+    ['image', 'buyer-image'],
+    ['video', 'buyer-video'],
+    ['audio', 'buyer-audio'],
+  ]) {
+    await check('buyer can send ' + type + ' media', () =>
+      assertSucceeds(setDoc(doc(buyerDb, 'tshirt_art_chats', chatId, 'messages', id), {
+        senderId: 'buyer-uid', text: '', type,
+        mediaUrl: 'https://example.com/' + id,
+        createdAt: serverTimestamp(),
+      })),
+    );
+  }
+  for (const [type, id] of [
+    ['image', 'admin-image'],
+    ['video', 'admin-video'],
+    ['audio', 'admin-audio'],
+  ]) {
+    await check('admin can send ' + type + ' media', () =>
+      assertSucceeds(setDoc(doc(adminDb, 'tshirt_art_chats', chatId, 'messages', id), {
+        senderId: 'admin-uid', text: '', type,
+        mediaUrl: 'https://example.com/' + id,
+        createdAt: serverTimestamp(),
+      })),
+    );
+  }
+  await check('unrelated buyer cannot read chat messages', () =>
+    assertFails(getDoc(doc(otherBuyerDb, 'tshirt_art_chats', chatId, 'messages', 'buyer-text'))),
+  );
   await check('buyer cannot forge an admin sender identity', () =>
     assertFails(setDoc(doc(buyerDb, 'tshirt_art_chats', chatId, 'messages', 'forged'), {
       senderId: 'admin-uid', text: 'Forged message', createdAt: serverTimestamp(),
@@ -210,6 +240,15 @@ try {
   );
   await check('official seller can read the buyer order', () =>
     assertSucceeds(getDoc(doc(adminDb, 'tshirt_art_products/private-order-other'))),
+  );
+
+  await check('buyer cannot forge a chat order without a real reserved order', () =>
+    assertFails(setDoc(doc(buyerDb, 'tshirt_art_chats', chatId, 'orders', 'product_fake-order'), {
+      orderId: 'product_fake-order', source: 'product', productId: 'fake-order',
+      buyerId: 'buyer-uid', sellerId: 'admin-uid', chatId,
+      itemName: 'Fake order', price: '1', status: 'Reserved',
+      createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    })),
   );
 
   const orderId = 'order-buyer-uid-test';
@@ -279,6 +318,54 @@ try {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+    })),
+  );
+
+
+  const saleId = 'product_' + orderId;
+  const saleRef = doc(adminDb, 'tshirt_art_chats', chatId, 'sales', saleId);
+  await check('official seller can settle an order and create its sale record atomically', () =>
+    assertSucceeds(runTransaction(adminDb, async (tx) => {
+      const order = await tx.get(doc(adminDb, 'tshirt_art_products', orderId));
+      const reservation = await tx.get(doc(adminDb, 'tshirt_art_products', orderId, 'reservations', 'buyer-uid'));
+      const projection = await tx.get(doc(adminDb, 'tshirt_art_chats', chatId, 'orders', saleId));
+      if (!order.exists() || !reservation.exists() || !projection.exists()) {
+        throw new Error('Missing order, reservation, or chat projection before settlement');
+      }
+      const now = serverTimestamp();
+      tx.update(doc(adminDb, 'tshirt_art_products', orderId), {
+        status: 'Sold', soldTo: 'buyer-uid', soldAt: now,
+      });
+      tx.update(doc(adminDb, 'tshirt_art_products', orderId, 'reservations', 'buyer-uid'), {
+        status: 'Settled', updatedAt: now,
+      });
+      tx.update(doc(adminDb, 'tshirt_art_chats', chatId, 'orders', saleId), {
+        status: 'Settled', updatedAt: now,
+      });
+      tx.set(saleRef, {
+        saleId, source: 'product', productId: orderId, orderId: saleId,
+        buyerId: 'buyer-uid', sellerId: 'admin-uid', chatId,
+        itemName: 'Test T-Shirt', price: '450',
+        imagePaths: ['https://example.com/test.jpg'],
+        status: 'Settled', soldAt: now, createdAt: now,
+      });
+    })),
+  );
+  await check('buyer can read their settled sale', () =>
+    assertSucceeds(getDoc(doc(buyerDb, 'tshirt_art_chats', chatId, 'sales', saleId))),
+  );
+  await check('official seller can read the settled sale', () =>
+    assertSucceeds(getDoc(saleRef)),
+  );
+  await check('unrelated buyer cannot read the settled sale', () =>
+    assertFails(getDoc(doc(otherBuyerDb, 'tshirt_art_chats', chatId, 'sales', saleId))),
+  );
+  await check('buyer cannot create a fake sale record', () =>
+    assertFails(setDoc(doc(buyerDb, 'tshirt_art_chats', chatId, 'sales', 'fake-sale'), {
+      saleId: 'fake-sale', source: 'product', productId: 'fake-order',
+      orderId: 'product_fake-order', buyerId: 'buyer-uid', sellerId: 'admin-uid',
+      chatId, itemName: 'Fake sale', price: '1', status: 'Settled',
+      soldAt: serverTimestamp(), createdAt: serverTimestamp(),
     })),
   );
 
