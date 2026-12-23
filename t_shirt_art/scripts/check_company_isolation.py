@@ -68,7 +68,7 @@ if "tshirt_art_chats/$(chatId)" not in message_compact or "request.resource.data
 
 chat_page = (APP_ROOT / "lib/chat_page.dart").read_text(encoding="utf-8")
 chat_service = (APP_ROOT / "lib/chat_service.dart").read_text(encoding="utf-8")
-if "Icons.done_all" in chat_page or "Icons.done" in chat_page or "markMessagesRead(" in chat_page or "markMessagesDelivered(" in chat_service or "markMessagesRead(" in chat_service:
+if "Icons.done_all" in chat_page or "Icons.done" in chat_page or "markMessagesRead(" in chat_page or "markMessagesDelivered(" in chat_service or "markMessagesRead(" in chat_service or "markChatAsRead(" in chat_service or "lastReadBy" in chat_rules:
     violations.append("T-Shirt Art chat must not display or write sent/delivered/read checkmarks")
 
 products_rules = tshirt_rules.split("match /tshirt_art_print_products/{printProductId}", 1)[-1].split("match /", 1)[0]
