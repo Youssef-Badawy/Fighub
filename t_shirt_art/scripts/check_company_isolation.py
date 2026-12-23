@@ -63,6 +63,28 @@ chat_order_rules = tshirt_rules.split("match /tshirt_art_chats/{chatId}/orders/{
 if "chatAfter()" not in chat_order_rules or "getAfter(/databases/$(database)/documents/tshirt_art_chats/$(chatId))" not in re.sub(r"\s+", " ", chat_order_rules):
     violations.append("First print order must validate a chat created in the same transaction")
 
+chat_order_rules = tshirt_rules.split("match /tshirt_art_chats/{chatId}/orders/{orderId}", 1)[-1].split("match /tshirt_art_chats/{chatId}/sales/{saleId}", 1)[0]
+chat_order_compact = re.sub(r"\\s+", " ", chat_order_rules)
+for expected in (
+    "orderAfter().productType == 'print_order'",
+    "reservationAfter().status == 'Active'",
+    "existsAfter(/databases/$(database)/documents/tshirt_art_products/$(request.resource.data.productId))",
+):
+    if expected not in chat_order_compact:
+        violations.append(f"Chat order projections must be backed by a real reserved order: {expected}")
+
+sale_rules = tshirt_rules.split("match /tshirt_art_chats/{chatId}/sales/{saleId}", 1)[-1].split("match /", 1)[0]
+sale_compact = re.sub(r"\\s+", " ", sale_rules)
+for expected in (
+    "request.auth.uid == chat().sellerId",
+    "orderAfter().status == 'Sold'",
+    "reservationAfter().status == 'Settled'",
+    "chatOrderAfter().status == 'Settled'",
+    "allow update, delete: if false;",
+):
+    if expected not in sale_compact:
+        violations.append(f"Sales must be seller-created from a real settled order: {expected}")
+
 message_rules = rules.split("match /tshirt_art_chats/{chatId}/messages/{messageId}", 1)[-1].split("match /", 1)[0]
 message_compact = re.sub(r"\s+", " ", message_rules)
 if "tshirt_art_chats/$(chatId)" not in message_compact or "request.resource.data.senderId == request.auth.uid" not in message_compact:
@@ -128,6 +150,10 @@ for expected in (
 for collection in ("products", "app_config", "users", "seller_profiles", "seller_reviews", "offers", "verification_requests", "print_businesses", "print_products", "print_design_requests", "chats"):
     if f"match /tshirt_art_{collection}/" not in tshirt_rules:
         violations.append(f"Missing namespaced Firestore rules for {collection}")
+
+print_page = (APP_ROOT / "lib/print_marketplace_page.dart").read_text(encoding="utf-8")
+if print_page.count("if (widget.isAdminCatalog && _isOwner)") < 2 or "if (!widget.isAdminCatalog || !_isOwner || _busy) return;" not in print_page:
+    violations.append("Catalog management controls and add-product actions must be restricted to verified admin mode")
 
 worker = (REPO_ROOT / "fighub/backend/worker.js").read_text(encoding="utf-8")
 for expected in ("tshirt_art_", "t_shirt_art", "ONESIGNAL_TSHIRT_ART_APP_ID", "ONESIGNAL_TSHIRT_ART_REST_API_KEY", "firestoreCollectionName"):
