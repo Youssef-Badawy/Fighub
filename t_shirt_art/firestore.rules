@@ -823,8 +823,7 @@ service cloud.firestore {
                            'settledOrders',
                            'updatedAt',
                            'lastMessage',
-                           'clearedAt',
-                           'lastReadBy'
+                           'clearedAt'
                          ])
                     && (
                       !request.resource.data.diff(resource.data)
@@ -877,25 +876,7 @@ service cloud.firestore {
                            ) == request.time
                       )
                     )
-                    && (
-                      !request.resource.data.diff(resource.data)
-                         .affectedKeys().hasAny(['lastReadBy'])
-                      || (
-                        'lastReadBy' in request.resource.data
-                        && request.resource.data.lastReadBy is map
-                        && (
-                          !('lastReadBy' in resource.data)
-                          ? request.resource.data.lastReadBy.keys()
-                              .hasOnly([request.auth.uid])
-                          : request.resource.data.lastReadBy.diff(
-                              resource.data.lastReadBy
-                            ).affectedKeys().hasOnly([request.auth.uid])
-                        )
-                        && request.resource.data.lastReadBy.get(
-                             request.auth.uid, null
-                           ) == request.time
-                      )
-                    );
+;
 
       allow delete: if false;
 
