@@ -562,6 +562,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
   bool get _isOwner => FirebaseAuth.instance.currentUser?.uid == widget.businessId;
 
   Future<void> _addProduct() async {
+    if (!widget.isAdminCatalog || !_isOwner || _busy) return;
     final name = TextEditingController();
     final initialCategory = widget.initialCategory ?? printCategories.first['name']!;
     final price = TextEditingController(text: _defaultPrintPrice(initialCategory)?.toString() ?? '');
@@ -1329,7 +1330,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
         builder: (context, businessSnapshot) {
           final business = businessSnapshot.data?.data() ?? {};
           return Column(children: [
-            if (_isOwner) Padding(padding: const EdgeInsets.all(12), child: Column(children: [
+            if (widget.isAdminCatalog && _isOwner) Padding(padding: const EdgeInsets.all(12), child: Column(children: [
               Row(children: [
                 Expanded(child: FilledButton.icon(onPressed: _busy ? null : _addProduct, icon: const Icon(Icons.add), label: const Text('إضافة منتج'))),
                 const SizedBox(width: 8),
@@ -1480,7 +1481,7 @@ class _PrintBusinessPageState extends State<PrintBusinessPage> {
                               ),
                             ),
                             const SizedBox(width: 4),
-                            if (_isOwner)
+                            if (widget.isAdminCatalog && _isOwner)
                               PopupMenuButton<String>(
                                 tooltip: 'إدارة المنتج',
                                 icon: const Icon(Icons.more_vert),
