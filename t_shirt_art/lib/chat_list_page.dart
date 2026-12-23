@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import 'app_localizations.dart';
@@ -113,10 +111,7 @@ class ChatListPage extends StatelessWidget {
         final partnerName = partner?['name'] as String? ?? '';
         final photo = partner?['photoUrl'] as String? ?? '';
 
-        return _watchDeliveryReceipts(
-          chatId,
-          service,
-          Card(
+        return Card(
           margin: const EdgeInsets.only(bottom: 8),
           child: ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -190,13 +185,12 @@ class ChatListPage extends StatelessWidget {
                     );
                   },
           ),
-          ),
         );
       },
     );
   }
 
-  Widget _watchDeliveryReceipts(
+
     String chatId,
     ChatService service,
     Widget child,
