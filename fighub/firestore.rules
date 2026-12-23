@@ -2021,14 +2021,18 @@ service cloud.firestore {
       function chat() {
         return get(/databases/$(database)/documents/tshirt_art_chats/$(chatId)).data;
       }
+      function chatAfter() {
+        return getAfter(/databases/$(database)/documents/tshirt_art_chats/$(chatId)).data;
+      }
       allow read: if request.auth != null
                   && request.auth.uid in chat().participants;
+      // The first order may create its chat in the same transaction.
       allow create: if request.auth != null
-                    && request.auth.uid == chat().buyerId
-                    && chat().chatType == 'printing'
+                    && request.auth.uid == chatAfter().buyerId
+                    && chatAfter().chatType == 'printing'
                     && request.resource.data.chatId == chatId
-                    && request.resource.data.buyerId == chat().buyerId
-                    && request.resource.data.sellerId == chat().sellerId
+                    && request.resource.data.buyerId == chatAfter().buyerId
+                    && request.resource.data.sellerId == chatAfter().sellerId
                     && request.resource.data.status == 'Reserved'
                     && request.resource.data.productId is string
                     && request.resource.data.itemName is string
