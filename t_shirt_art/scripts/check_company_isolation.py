@@ -61,7 +61,7 @@ chat_order_rules = tshirt_rules.split("match /tshirt_art_chats/{chatId}/orders/{
 if "chatAfter()" not in chat_order_rules or "getAfter(/databases/$(database)/documents/tshirt_art_chats/$(chatId))" not in re.sub(r"\\s+", " ", chat_order_rules):
     violations.append("First print order must validate a chat created in the same transaction")
 
-message_rules = tshirt_rules.split("match /tshirt_art_chats/{chatId}/messages/{messageId}", 1)[-1].split("match /", 1)[0]
+message_rules = rules.split("match /tshirt_art_chats/{chatId}/messages/{messageId}", 1)[-1].split("match /", 1)[0]
 message_compact = re.sub(r"\\s+", " ", message_rules)
 if "tshirt_art_chats/$(chatId)" not in message_compact or "request.resource.data.senderId == request.auth.uid" not in message_compact:
     violations.append("T-Shirt Art messages must use scoped chat membership rules")
