@@ -1794,63 +1794,49 @@ service cloud.firestore {
     }
 
     match /tshirt_art_chats/{chatId} {
-
       allow get: if request.auth != null
                  && (
-                   !exists(
-                     /databases/$(database)/documents/tshirt_art_chats/$(chatId)
-                   )
+                   !exists(/databases/$(database)/documents/tshirt_art_chats/$(chatId))
                    || request.auth.uid in resource.data.participants
                  );
-
       allow list: if request.auth != null
                   && request.auth.uid in resource.data.participants;
 
+      // Exactly one registered buyer may open a thread with the one official
+      // T-Shirt Art store. The target must be the admin-owned official catalog.
       allow create: if request.auth != null
                     && request.resource.data.buyerId is string
                     && request.resource.data.sellerId is string
-                    && request.resource.data.buyerId
-                       != request.resource.data.sellerId
+                    && request.resource.data.buyerId != request.resource.data.sellerId
                     && request.resource.data.participants is list
                     && request.resource.data.participants.size() == 2
-                    && request.auth.uid
-                       in request.resource.data.participants
                     && request.resource.data.participants.hasAll([
                       request.resource.data.buyerId,
                       request.resource.data.sellerId
                     ])
-                    // T-Shirt Art conversations are always buyer-to-official-store.
-                    // Only the buyer may create the thread; the store must be admin.
                     && request.auth.uid == request.resource.data.buyerId
                     && request.resource.data.chatType == 'printing'
-                    && exists(
-                      /databases/$(database)/documents/tshirt_art_users/$(request.resource.data.buyerId)
-                    )
-                    && get(
-                      /databases/$(database)/documents/tshirt_art_users/$(request.resource.data.buyerId)
-                    ).data.role != 'admin'
-                    && exists(
-                      /databases/$(database)/documents/tshirt_art_users/$(request.resource.data.sellerId)
-                    )
-                    && get(
-                      /databases/$(database)/documents/tshirt_art_users/$(request.resource.data.sellerId)
-                    ).data.role == 'admin';
+                    && exists(/databases/$(database)/documents/tshirt_art_users/$(request.resource.data.buyerId))
+                    && get(/databases/$(database)/documents/tshirt_art_users/$(request.resource.data.buyerId)).data.get('role', 'user') == 'user'
+                    && exists(/databases/$(database)/documents/tshirt_art_users/$(request.resource.data.sellerId))
+                    && get(/databases/$(database)/documents/tshirt_art_users/$(request.resource.data.sellerId)).data.role == 'admin'
+                    && exists(/databases/$(database)/documents/tshirt_art_print_businesses/$(request.resource.data.sellerId))
+                    && get(/databases/$(database)/documents/tshirt_art_print_businesses/$(request.resource.data.sellerId)).data.ownerId == request.resource.data.sellerId
+                    && get(/databases/$(database)/documents/tshirt_art_print_businesses/$(request.resource.data.sellerId)).data.officialCatalog == true;
 
       allow update: if request.auth != null
                     && request.auth.uid in resource.data.participants
-                    && request.resource.data.diff(resource.data)
-                         .affectedKeys().hasOnly([
-                           'offerItems',
-                           'settlementBuyerConfirmed',
-                           'settlementSellerConfirmed',
-                           'settledOrders',
-                           'updatedAt',
-                           'lastMessage',
-                           'clearedAt'
-                         ])
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                      'offerItems',
+                      'settlementBuyerConfirmed',
+                      'settlementSellerConfirmed',
+                      'settledOrders',
+                      'updatedAt',
+                      'lastMessage',
+                      'clearedAt'
+                    ])
                     && (
-                      !request.resource.data.diff(resource.data)
-                         .affectedKeys().hasAny(['settlementBuyerConfirmed'])
+                      !request.resource.data.diff(resource.data).affectedKeys().hasAny(['settlementBuyerConfirmed'])
                       || (
                         request.resource.data.settlementBuyerConfirmed is bool
                         && (
@@ -1860,8 +1846,7 @@ service cloud.firestore {
                       )
                     )
                     && (
-                      !request.resource.data.diff(resource.data)
-                         .affectedKeys().hasAny(['settlementSellerConfirmed'])
+                      !request.resource.data.diff(resource.data).affectedKeys().hasAny(['settlementSellerConfirmed'])
                       || (
                         request.resource.data.settlementSellerConfirmed is bool
                         && (
@@ -1871,8 +1856,7 @@ service cloud.firestore {
                       )
                     )
                     && (
-                      !request.resource.data.diff(resource.data)
-                         .affectedKeys().hasAny(['settledOrders'])
+                      !request.resource.data.diff(resource.data).affectedKeys().hasAny(['settledOrders'])
                       || (
                         request.auth.uid == resource.data.sellerId
                         && request.resource.data.settledOrders is list
@@ -1881,79 +1865,21 @@ service cloud.firestore {
                       )
                     )
                     && (
-                      !request.resource.data.diff(resource.data)
-                         .affectedKeys().hasAny(['clearedAt'])
+                      !request.resource.data.diff(resource.data).affectedKeys().hasAny(['clearedAt'])
                       || (
                         'clearedAt' in request.resource.data
                         && request.resource.data.clearedAt is map
                         && (
                           !('clearedAt' in resource.data)
-                          ? request.resource.data.clearedAt.keys()
-                              .hasOnly([request.auth.uid])
-                          : request.resource.data.clearedAt.diff(
-                              resource.data.clearedAt
-                            ).affectedKeys().hasOnly([request.auth.uid])
+                          ? request.resource.data.clearedAt.keys().hasOnly([request.auth.uid])
+                          : request.resource.data.clearedAt.diff(resource.data.clearedAt).affectedKeys().hasOnly([request.auth.uid])
                         )
-                        && request.resource.data.clearedAt.get(
-                             request.auth.uid, null
-                           ) == request.time
+                        && request.resource.data.clearedAt.get(request.auth.uid, null) == request.time
                       )
-                    )
-;
+                    );
 
       allow delete: if false;
-
- {
-
-        allow read: if request.auth != null
-                    && request.auth.uid in
-                       get(
-                         /databases/$(database)/documents/tshirt_art_chats/$(chatId)
-                       ).data.participants;
-
-        allow create: if request.auth != null
-                      && request.auth.uid in
-                         get(
-                           /databases/$(database)/documents/tshirt_art_chats/$(chatId)
-                         ).data.participants
-                      && request.resource.data.senderId
-                         == request.auth.uid;
-
-        allow update: if request.auth != null
-                      && request.auth.uid in
-                         get(
-                           /databases/$(database)/documents/tshirt_art_chats/$(chatId)
-                         ).data.participants
-                      && resource.data.senderId != request.auth.uid
-                      && request.resource.data.diff(resource.data)
-                         .affectedKeys().hasOnly(['deliveredAt', 'readAt'])
-                      && (
-                        !request.resource.data.diff(resource.data)
-                           .affectedKeys().hasAny(['deliveredAt'])
-                        || (
-                          resource.data.get('deliveredAt', null) == null
-                          && request.resource.data.deliveredAt == request.time
-                        )
-                      )
-                      && (
-                        !request.resource.data.diff(resource.data)
-                           .affectedKeys().hasAny(['readAt'])
-                        || (
-                          resource.data.get('readAt', null) == null
-                          && request.resource.data.readAt == request.time
-                          && request.resource.data.get('deliveredAt', null) != null
-                        )
-                      );
-
-        allow delete: if request.auth != null
-                      && request.auth.uid in
-                         get(
-                           /databases/$(database)/documents/tshirt_art_chats/$(chatId)
-                         ).data.participants
-                      && resource.data.senderId == request.auth.uid;
-      }
     }
-
 
     // T-Shirt Art print-order ledgers are independent subcollections.
     // Parent document permissions do not cascade to these paths.
