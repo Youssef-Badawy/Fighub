@@ -2034,7 +2034,7 @@ service cloud.firestore {
         return getAfter(/databases/$(database)/documents/tshirt_art_products/$(request.resource.data.productId)/reservations/$(chat().buyerId)).data;
       }
       function chatOrderAfter() {
-        return getAfter(/databases/$(database)/documents/tshirt_art_chats/$(chatId)/orders/product_$(request.resource.data.productId)).data;
+        return getAfter(/databases/$(database)/documents/tshirt_art_chats/$(chatId)/orders/$('product_' + request.resource.data.productId)).data;
       }
 
       allow read: if request.auth != null
@@ -2062,7 +2062,7 @@ service cloud.firestore {
                     && reservationAfter().buyerId == chat().buyerId
                     && reservationAfter().sellerId == chat().sellerId
                     && reservationAfter().chatId == chatId
-                    && existsAfter(/databases/$(database)/documents/tshirt_art_chats/$(chatId)/orders/product_$(request.resource.data.productId))
+                    && existsAfter(/databases/$(database)/documents/tshirt_art_chats/$(chatId)/orders/$('product_' + request.resource.data.productId))
                     && chatOrderAfter().status == 'Settled'
                     && request.resource.data.createdAt == request.time
                     && request.resource.data.soldAt == request.time;
