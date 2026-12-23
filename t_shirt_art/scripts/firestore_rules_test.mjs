@@ -33,8 +33,9 @@ async function check(name, action) {
 
 try {
   await testEnv.clearFirestore();
-  await testEnv.withSecurityRulesDisabled(async ({ firestore }) => {
-    const { setDoc: seed } = await import('firebase/firestore');
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const firestore = context.firestore();
+    const seed = setDoc;
     await seed(doc(firestore, 'tshirt_art_users/admin-uid'), {
       role: 'admin', name: 'T-Shirt Art Admin',
     });
